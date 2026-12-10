@@ -1,0 +1,319 @@
+2026-12-10T18:54:05.691Z | INFO  | [INIT] Старт скрипта | port='/dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00' | baud=115200 | db='meshcore_telemetry.db' | debug_log='meshcore_debug.log' | level=DEBUG | cmds=['ver', 'help', '?']
+2026-12-10T18:54:05.691Z | INFO  | [SELECT] Задан основной порт: /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00 (fallback=True)
+2026-12-10T18:54:05.691Z | DEBUG | [DISCOVER] Сканирую шаблоны портов: ['/dev/serial/by-id/*', '/dev/ttyACM*', '/dev/ttyUSB*']
+2026-12-10T18:54:05.692Z | TRACE | [DISCOVER] Шаблон '/dev/serial/by-id/*' дал совпадений: 0
+2026-12-10T18:54:05.692Z | TRACE | [DISCOVER] Шаблон '/dev/ttyACM*' дал совпадений: 0
+2026-12-10T18:54:05.692Z | TRACE | [DISCOVER] Шаблон '/dev/ttyUSB*' дал совпадений: 0
+2026-12-10T18:54:05.692Z | INFO  | [DISCOVER] (1.2 ms) Итого найдено уникальных портов: 0 -> []
+2026-12-10T18:54:05.693Z | DEBUG | [SELECT] Порядок проверки кандидатов (1): ['/dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00']
+2026-12-10T18:54:05.693Z | DEBUG | [SELECT] Шаг выбора [1/1]: проверяю /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00
+2026-12-10T18:54:05.693Z | INFO  | [PROBE] Начинаю проверку порта /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00 на скорости 115200 baud
+2026-12-10T18:54:05.693Z | TRACE | [PROBE:EXISTS] (0.0 ms) os.path.exists('/dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00') -> False
+2026-12-10T18:54:05.693Z | WARNING | [PROBE:EXISTS] Порт /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00 не найден в файловой системе
+2026-12-10T18:54:05.693Z | ERROR | [SELECT] (2.0 ms) Ни один порт не удалось успешно открыть
+2026-12-10T18:54:05.693Z | ERROR | [INIT] (2.3 ms) Подходящий порт не выбран. Останавливаю работу.
+2026-12-10T19:02:01.866Z | INFO  | [INIT] Старт | версий модулей: main=0.4.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.4.0, storage=0.4.0, collector=0.4.0
+2026-12-10T19:02:01.866Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:02:01.866Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:02:01.867Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM0 отсутствует
+2026-12-10T19:02:01.867Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:02:01.867Z | INFO  | [DISCOVER] (0.6 ms) Найдено уникальных портов: 0 -> []
+2026-12-10T19:02:01.867Z | ERROR | [SELECT] Кандидаты портов не найдены
+2026-12-10T19:02:01.867Z | ERROR | [INIT] (1.7 ms) Рабочий порт не найден/не выбран. Завершаю работу.
+2026-12-10T19:02:10.806Z | INFO  | [INIT] Старт | версий модулей: main=0.4.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.4.0, storage=0.4.0, collector=0.4.0
+2026-12-10T19:02:10.806Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:02:10.806Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:02:10.807Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM0 отсутствует
+2026-12-10T19:02:10.807Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:02:10.807Z | INFO  | [DISCOVER] (0.7 ms) Найдено уникальных портов: 0 -> []
+2026-12-10T19:02:10.807Z | ERROR | [SELECT] Кандидаты портов не найдены
+2026-12-10T19:02:10.808Z | ERROR | [INIT] (1.9 ms) Рабочий порт не найден/не выбран. Завершаю работу.
+2026-12-10T19:16:48.067Z | INFO  | [INIT] Старт | версий модулей: main=0.4.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.4.0, storage=0.4.0, collector=0.4.0
+2026-12-10T19:16:48.068Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:16:48.068Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:16:48.068Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM0 отсутствует
+2026-12-10T19:16:48.068Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:16:48.069Z | INFO  | [DISCOVER] (1.0 ms) Найдено уникальных портов: 0 -> []
+2026-12-10T19:16:48.069Z | ERROR | [SELECT] Кандидаты портов не найдены
+2026-12-10T19:16:48.069Z | ERROR | [INIT] (3.5 ms) Рабочий порт не найден/не выбран. Завершаю работу.
+2026-12-10T19:29:54.156Z | INFO  | [INIT] Старт | версий модулей: main=0.4.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.4.0, storage=0.4.0, collector=0.4.0
+2026-12-10T19:29:54.157Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:29:54.157Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:29:54.157Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM0 отсутствует
+2026-12-10T19:29:54.157Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:29:54.158Z | INFO  | [DISCOVER] (0.7 ms) Найдено уникальных портов: 0 -> []
+2026-12-10T19:29:54.158Z | ERROR | [SELECT] Кандидаты портов не найдены
+2026-12-10T19:29:54.158Z | ERROR | [INIT] (2.1 ms) Рабочий порт не найден/не выбран. Завершаю работу.
+2026-12-10T19:35:13.620Z | INFO  | [INIT] Старт | версий модулей: main=0.5.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.5.0, storage=0.4.0, collector=0.4.0
+2026-12-10T19:35:13.621Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:35:13.621Z | INFO  | [PATHS] Проверяю пути и права для БД и дебаг-лога
+2026-12-10T19:35:13.621Z | DEBUG | [PERM:DB] Проверяю путь='meshcore_telemetry.db' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db') от barma(1000):barma(1000)
+2026-12-10T19:35:13.622Z | TRACE | [PERM:DB] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:35:13.622Z | DEBUG | [PERM:DB] (0.8 ms) Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db ещё не создан; доступность каталога /home/barma/PycharmProjects/MESHCORE-TELE/src проверена
+2026-12-10T19:35:13.622Z | DEBUG | [PERM:LOG] Проверяю путь='meshcore_debug.log' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log') от barma(1000):barma(1000)
+2026-12-10T19:35:13.622Z | TRACE | [PERM:LOG] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:35:13.622Z | DEBUG | [PERM:LOG] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T19:35:13.623Z | DEBUG | [PERM:LOG] (0.6 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: ok=True
+2026-12-10T19:35:13.623Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:35:13.623Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM0 отсутствует
+2026-12-10T19:35:13.623Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:35:13.623Z | INFO  | [DISCOVER] (0.7 ms) Найдено уникальных портов: 0 -> []
+2026-12-10T19:35:13.624Z | ERROR | [SELECT] Кандидаты портов не найдены
+2026-12-10T19:35:13.624Z | ERROR | [INIT] (3.9 ms) Рабочий порт не найден/не выбран. Завершаю работу.
+2026-12-10T19:41:11.435Z | INFO  | [INIT] Старт | версий модулей: main=0.5.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.5.0, storage=0.4.0, collector=0.4.0
+2026-12-10T19:41:11.436Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:41:11.436Z | INFO  | [PATHS] Проверяю пути и права для БД и дебаг-лога
+2026-12-10T19:41:11.436Z | DEBUG | [PERM:DB] Проверяю путь='meshcore_telemetry.db' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db') от barma(1000):barma(1000)
+2026-12-10T19:41:11.436Z | TRACE | [PERM:DB] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:41:11.437Z | DEBUG | [PERM:DB] (0.7 ms) Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db ещё не создан; доступность каталога /home/barma/PycharmProjects/MESHCORE-TELE/src проверена
+2026-12-10T19:41:11.437Z | DEBUG | [PERM:LOG] Проверяю путь='meshcore_debug.log' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log') от barma(1000):barma(1000)
+2026-12-10T19:41:11.437Z | TRACE | [PERM:LOG] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:41:11.437Z | DEBUG | [PERM:LOG] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T19:41:11.437Z | DEBUG | [PERM:LOG] (0.6 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: ok=True
+2026-12-10T19:41:11.437Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:41:11.437Z | DEBUG | [DISCOVER] [ACM_COMMON] Добавлен кандидат: /dev/ttyACM0 (real=/dev/ttyACM0)
+2026-12-10T19:41:11.438Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:41:11.438Z | TRACE | [DISCOVER] [EXTRA:/dev/serial/by-id/*] Пропускаю дубль /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00 -> /dev/ttyACM0
+2026-12-10T19:41:11.439Z | INFO  | [DISCOVER] (1.2 ms) Найдено уникальных портов: 1 -> ['/dev/ttyACM0']
+2026-12-10T19:41:11.439Z | DEBUG | [SELECT] Кандидаты (1): ['/dev/ttyACM0']
+2026-12-10T19:41:11.439Z | DEBUG | [SELECT] Шаг [1/1]: /dev/ttyACM0
+2026-12-10T19:41:11.439Z | INFO  | [PROBE] Проверка порта /dev/ttyACM0 @ 115200 baud
+2026-12-10T19:41:11.439Z | DEBUG | [PERM:PORT] Проверяю путь='/dev/ttyACM0' (abs='/dev/ttyACM0') от barma(1000):barma(1000)
+2026-12-10T19:41:11.439Z | TRACE | [PERM:PORT] Каталог /dev: mode=0o40755 owner=nfsnobody(65534):nfsnobody(65534)
+2026-12-10T19:41:11.439Z | WARNING | [PERM:PORT] Нет прав записи/входа (W_OK|X_OK) в каталог /dev
+2026-12-10T19:41:11.440Z | WARNING | [PROBE:PERMS] Проверка пути/прав для /dev/ttyACM0 не пройдена
+2026-12-10T19:41:11.440Z | ERROR | [SELECT] (2.3 ms) Ни один порт открыть не удалось
+2026-12-10T19:41:11.440Z | ERROR | [INIT] (4.7 ms) Рабочий порт не найден/не выбран. Завершаю работу.
+2026-12-10T19:46:20.808Z | INFO  | [INIT] Старт | версий модулей: main=0.5.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.6.1, storage=0.4.0, collector=0.4.0
+2026-12-10T19:46:20.808Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:46:20.808Z | INFO  | [PATHS] Проверяю пути и права для БД и дебаг-лога
+2026-12-10T19:46:20.809Z | DEBUG | [PERM:DB] Проверяю путь='meshcore_telemetry.db' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db') от barma(1000):barma(1000)
+2026-12-10T19:46:20.809Z | TRACE | [PERM:DB] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:46:20.809Z | DEBUG | [PERM:DB] (0.7 ms) Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db ещё не создан; доступность каталога /home/barma/PycharmProjects/MESHCORE-TELE/src проверена
+2026-12-10T19:46:20.809Z | DEBUG | [PERM:LOG] Проверяю путь='meshcore_debug.log' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log') от barma(1000):barma(1000)
+2026-12-10T19:46:20.810Z | TRACE | [PERM:LOG] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:46:20.810Z | DEBUG | [PERM:LOG] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T19:46:20.810Z | DEBUG | [PERM:LOG] (0.7 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: ok=True
+2026-12-10T19:46:20.810Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:46:20.810Z | DEBUG | [DISCOVER] [ACM_COMMON] Добавлен кандидат: /dev/ttyACM0 (real=/dev/ttyACM0)
+2026-12-10T19:46:20.810Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:46:20.811Z | TRACE | [DISCOVER] [EXTRA:/dev/serial/by-id/*] Пропускаю дубль /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00 -> /dev/ttyACM0
+2026-12-10T19:46:20.811Z | INFO  | [DISCOVER] (1.3 ms) Найдено уникальных портов: 1 -> ['/dev/ttyACM0']
+2026-12-10T19:46:20.812Z | DEBUG | [SELECT] Кандидаты (1): ['/dev/ttyACM0']
+2026-12-10T19:46:20.812Z | DEBUG | [SELECT] Шаг [1/1]: /dev/ttyACM0
+2026-12-10T19:46:20.812Z | INFO  | [PROBE] Проверка порта /dev/ttyACM0 @ 115200 baud
+2026-12-10T19:46:20.812Z | DEBUG | [PERM:PORT] Проверяю путь='/dev/ttyACM0' (abs='/dev/ttyACM0') от barma(1000):barma(1000)
+2026-12-10T19:46:20.812Z | TRACE | [PERM:PORT] Каталог /dev: mode=0o40755 owner=nfsnobody(65534):nfsnobody(65534)
+2026-12-10T19:46:20.812Z | DEBUG | [PERM:PORT] Объект /dev/ttyACM0: mode=0o20666 owner=nfsnobody(65534):nfsnobody(65534) in_group=True
+2026-12-10T19:46:20.812Z | DEBUG | [PERM:PORT] Владелец /dev/ttyACM0 (nfsnobody(65534):nfsnobody(65534)) отличается от текущего пользователя
+2026-12-10T19:46:20.812Z | DEBUG | [PERM:PORT] (0.7 ms) Итог проверки прав для /dev/ttyACM0: ok=True
+2026-12-10T19:46:20.813Z | DEBUG | [PROBE:OPEN] Открываю /dev/ttyACM0 через serial.Serial
+2026-12-10T19:46:20.816Z | INFO  | [PROBE:OPEN] (3.6 ms) Порт /dev/ttyACM0 открыт; is_open=True
+2026-12-10T19:46:21.367Z | DEBUG | [PROBE:RX_INIT] (550.6 ms) Стартовых данных на открытии порта нет
+2026-12-10T19:46:21.367Z | DEBUG | [PROBE:CMD] [1/3] Отправляю 'ver' (b'ver\r\n')
+2026-12-10T19:46:21.368Z | TRACE | [PROBE:CMD] [1/3] Записано 5 B, жду отклик 350 мс...
+2026-12-10T19:46:22.018Z | INFO  | [PROBE:CMD] (651.0 ms) [1/3] ОТКЛИК на 'ver' (40 B): text='ver\r\n  -> v1.17.1 (Build: 14 Aug 2026)' | hex=7665720d0a20202d3e2076312e31372e3120284275696c643a203134204175672032303236290d0a
+2026-12-10T19:46:22.019Z | DEBUG | [PROBE:CMD] [2/3] Отправляю 'help' (b'help\r\n')
+2026-12-10T19:46:22.019Z | TRACE | [PROBE:CMD] [2/3] Записано 6 B, жду отклик 350 мс...
+2026-12-10T19:46:22.670Z | INFO  | [PROBE:CMD] (651.0 ms) [2/3] ОТКЛИК на 'help' (28 B): text='help\r\n  -> Unknown command' | hex=68656c700d0a20202d3e20556e6b6e6f776e20636f6d6d616e640d0a
+2026-12-10T19:46:22.670Z | DEBUG | [PROBE:CMD] [3/3] Отправляю '?' (b'?\r\n')
+2026-12-10T19:46:22.671Z | TRACE | [PROBE:CMD] [3/3] Записано 3 B, жду отклик 350 мс...
+2026-12-10T19:46:23.322Z | INFO  | [PROBE:CMD] (651.1 ms) [3/3] ОТКЛИК на '?' (25 B): text='?\r\n  -> Unknown command' | hex=3f0d0a20202d3e20556e6b6e6f776e20636f6d6d616e640d0a
+2026-12-10T19:46:23.325Z | INFO  | [PROBE:DONE] (2512.8 ms) Порт /dev/ttyACM0 закрыт (got_reply=True)
+2026-12-10T19:46:23.325Z | INFO  | [SELECT] (2514.8 ms) Выбран порт с откликом: /dev/ttyACM0
+2026-12-10T19:46:23.325Z | DEBUG | [DB:OPEN] Открываю SQLite базу meshcore_telemetry.db
+2026-12-10T19:46:23.355Z | INFO  | [DB:OPEN] (30.2 ms) База SQLite инициализирована (WAL, таблицы готовы)
+2026-12-10T19:46:23.360Z | TRACE | [SIGNALS] Назначен обработчик SIGINT
+2026-12-10T19:46:23.360Z | TRACE | [SIGNALS] Назначен обработчик SIGTERM
+2026-12-10T19:46:23.360Z | INFO  | [MESHCORE:CREATE] MeshCore.create_serial('/dev/ttyACM0', 115200)...
+2026-12-10T19:46:31.383Z | INFO  | [MESHCORE:CREATE] (8022.3 ms) Экземпляр MeshCore создан
+2026-12-10T19:46:31.400Z | DEBUG | [SHUTDOWN] Останавливаю auto_message_fetching...
+2026-12-10T19:46:31.400Z | WARNING | [SHUTDOWN] Ошибка при остановке fetching: 'NoneType' object has no attribute 'stop_auto_message_fetching'
+2026-12-10T19:46:31.400Z | DEBUG | [SHUTDOWN] Снимаю подписки (0 шт.)...
+2026-12-10T19:46:31.400Z | DEBUG | [SHUTDOWN] Закрываю соединение MeshCore...
+2026-12-10T19:46:31.400Z | WARNING | [SHUTDOWN] Ошибка при disconnect(): 'NoneType' object has no attribute 'disconnect'
+2026-12-10T19:46:31.404Z | INFO  | [SHUTDOWN] (4.0 ms) Завершение работы выполнено
+2026-12-10T19:46:31.406Z | DEBUG | [DB:CLOSE] Соединение с SQLite закрыто
+2026-12-10T19:51:25.726Z | INFO  | [INIT] Старт | версий модулей: main=0.5.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.6.1, storage=0.4.0, collector=0.6.0
+2026-12-10T19:51:25.726Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:51:25.726Z | INFO  | [PATHS] Проверяю пути и права для БД и дебаг-лога
+2026-12-10T19:51:25.726Z | DEBUG | [PERM:DB] Проверяю путь='meshcore_telemetry.db' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db') от barma(1000):barma(1000)
+2026-12-10T19:51:25.727Z | TRACE | [PERM:DB] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:51:25.727Z | DEBUG | [PERM:DB] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T19:51:25.727Z | DEBUG | [PERM:DB] (0.9 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: ok=True
+2026-12-10T19:51:25.727Z | DEBUG | [PERM:LOG] Проверяю путь='meshcore_debug.log' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log') от barma(1000):barma(1000)
+2026-12-10T19:51:25.727Z | TRACE | [PERM:LOG] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:51:25.728Z | DEBUG | [PERM:LOG] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T19:51:25.728Z | DEBUG | [PERM:LOG] (0.6 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: ok=True
+2026-12-10T19:51:25.728Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:51:25.728Z | DEBUG | [DISCOVER] [ACM_COMMON] Добавлен кандидат: /dev/ttyACM0 (real=/dev/ttyACM0)
+2026-12-10T19:51:25.728Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:51:25.729Z | TRACE | [DISCOVER] [EXTRA:/dev/serial/by-id/*] Пропускаю дубль /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_754150D1535D6696-if00 -> /dev/ttyACM0
+2026-12-10T19:51:25.729Z | INFO  | [DISCOVER] (1.2 ms) Найдено уникальных портов: 1 -> ['/dev/ttyACM0']
+2026-12-10T19:51:25.729Z | DEBUG | [SELECT] Кандидаты (1): ['/dev/ttyACM0']
+2026-12-10T19:51:25.729Z | DEBUG | [SELECT] Шаг [1/1]: /dev/ttyACM0
+2026-12-10T19:51:25.729Z | INFO  | [PROBE] Проверка порта /dev/ttyACM0 @ 115200 baud
+2026-12-10T19:51:25.730Z | DEBUG | [PERM:PORT] Проверяю путь='/dev/ttyACM0' (abs='/dev/ttyACM0') от barma(1000):barma(1000)
+2026-12-10T19:51:25.730Z | TRACE | [PERM:PORT] Каталог /dev: mode=0o40755 owner=nfsnobody(65534):nfsnobody(65534)
+2026-12-10T19:51:25.730Z | DEBUG | [PERM:PORT] Объект /dev/ttyACM0: mode=0o20666 owner=nfsnobody(65534):nfsnobody(65534) in_group=True
+2026-12-10T19:51:25.730Z | DEBUG | [PERM:PORT] Владелец /dev/ttyACM0 (nfsnobody(65534):nfsnobody(65534)) отличается от текущего пользователя
+2026-12-10T19:51:25.730Z | DEBUG | [PERM:PORT] (0.7 ms) Итог проверки прав для /dev/ttyACM0: ok=True
+2026-12-10T19:51:25.730Z | DEBUG | [PROBE:OPEN] Открываю /dev/ttyACM0 через serial.Serial
+2026-12-10T19:51:25.732Z | INFO  | [PROBE:OPEN] (1.3 ms) Порт /dev/ttyACM0 открыт; is_open=True
+2026-12-10T19:51:26.282Z | DEBUG | [PROBE:RX_INIT] (550.6 ms) Стартовых данных на открытии порта нет
+2026-12-10T19:51:26.283Z | DEBUG | [PROBE:CMD] [1/3] Отправляю 'ver' (b'ver\r\n')
+2026-12-10T19:51:26.283Z | TRACE | [PROBE:CMD] [1/3] Записано 5 B, жду отклик 350 мс...
+2026-12-10T19:51:26.934Z | INFO  | [PROBE:CMD] (651.4 ms) [1/3] ОТКЛИК на 'ver' (40 B): text='ver\r\n  -> v1.17.1 (Build: 14 Aug 2026)' | hex=7665720d0a20202d3e2076312e31372e3120284275696c643a203134204175672032303236290d0a
+2026-12-10T19:51:26.935Z | DEBUG | [PROBE:CMD] [2/3] Отправляю 'help' (b'help\r\n')
+2026-12-10T19:51:26.935Z | TRACE | [PROBE:CMD] [2/3] Записано 6 B, жду отклик 350 мс...
+2026-12-10T19:51:27.586Z | INFO  | [PROBE:CMD] (651.1 ms) [2/3] ОТКЛИК на 'help' (28 B): text='help\r\n  -> Unknown command' | hex=68656c700d0a20202d3e20556e6b6e6f776e20636f6d6d616e640d0a
+2026-12-10T19:51:27.586Z | DEBUG | [PROBE:CMD] [3/3] Отправляю '?' (b'?\r\n')
+2026-12-10T19:51:27.587Z | TRACE | [PROBE:CMD] [3/3] Записано 3 B, жду отклик 350 мс...
+2026-12-10T19:51:28.237Z | INFO  | [PROBE:CMD] (651.1 ms) [3/3] ОТКЛИК на '?' (25 B): text='?\r\n  -> Unknown command' | hex=3f0d0a20202d3e20556e6b6e6f776e20636f6d6d616e640d0a
+2026-12-10T19:51:28.240Z | INFO  | [PROBE:DONE] (2510.4 ms) Порт /dev/ttyACM0 закрыт (got_reply=True)
+2026-12-10T19:51:28.240Z | INFO  | [SELECT] (2512.3 ms) Выбран порт с откликом: /dev/ttyACM0
+2026-12-10T19:51:28.240Z | DEBUG | [DB:OPEN] Открываю SQLite базу meshcore_telemetry.db
+2026-12-10T19:51:28.243Z | INFO  | [DB:OPEN] (3.0 ms) База SQLite инициализирована (WAL, таблицы готовы)
+2026-12-10T19:51:28.255Z | TRACE | [SIGNALS] Назначен обработчик SIGINT
+2026-12-10T19:51:28.256Z | TRACE | [SIGNALS] Назначен обработчик SIGTERM
+2026-12-10T19:51:28.256Z | INFO  | [MESHCORE:CREATE] Попытка [1/2] MeshCore.create_serial('/dev/ttyACM0', 115200) | sig=(port: str, baudrate: int = 115200, debug: bool = False, only_error: bool = False, default_timeout=None, auto_reconnect: bool = False, max_reconnect_attempts: int = 3, cx_dly: float = 0.1, rts=None, dtr=None) -> 'MeshCore'
+2026-12-10T19:51:36.280Z | ERROR | [MESHCORE:CREATE] (8023.4 ms) Попытка [1/2] MeshCore.create_serial('/dev/ttyACM0', 115200) вернул None
+2026-12-10T19:51:36.291Z | WARNING | [MESHCORE:RETRY] Повторная попытка создания MeshCore через 3 сек...
+2026-12-10T19:51:39.297Z | INFO  | [MESHCORE:CREATE] Попытка [2/2] MeshCore.create_serial('/dev/ttyACM0', 115200) | sig=(port: str, baudrate: int = 115200, debug: bool = False, only_error: bool = False, default_timeout=None, auto_reconnect: bool = False, max_reconnect_attempts: int = 3, cx_dly: float = 0.1, rts=None, dtr=None) -> 'MeshCore'
+2026-12-10T19:51:47.318Z | ERROR | [MESHCORE:CREATE] (8021.0 ms) Попытка [2/2] MeshCore.create_serial('/dev/ttyACM0', 115200) вернул None
+2026-12-10T19:51:47.333Z | ERROR | [MESHCORE:CREATE] Не удалось создать экземпляр MeshCore после всех попыток. Завершаю collector без падения.
+2026-12-10T19:51:47.337Z | DEBUG | [DB:CLOSE] Соединение с SQLite закрыто
+2026-12-10T19:51:47.338Z | INFO  | [EXIT] (21612.2 ms) Работа завершена
+2026-12-10T19:59:11.218Z | INFO  | [INIT] Старт | версий модулей: main=0.5.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.6.1, storage=0.4.0, collector=0.6.0
+2026-12-10T19:59:11.219Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T19:59:11.219Z | INFO  | [PATHS] Проверяю пути и права для БД и дебаг-лога
+2026-12-10T19:59:11.220Z | DEBUG | [PERM:DB] Проверяю путь='meshcore_telemetry.db' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db') от barma(1000):barma(1000)
+2026-12-10T19:59:11.220Z | TRACE | [PERM:DB] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:59:11.220Z | DEBUG | [PERM:DB] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T19:59:11.220Z | DEBUG | [PERM:DB] (1.1 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: ok=True
+2026-12-10T19:59:11.221Z | DEBUG | [PERM:LOG] Проверяю путь='meshcore_debug.log' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log') от barma(1000):barma(1000)
+2026-12-10T19:59:11.221Z | TRACE | [PERM:LOG] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T19:59:11.221Z | DEBUG | [PERM:LOG] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T19:59:11.222Z | DEBUG | [PERM:LOG] (0.9 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: ok=True
+2026-12-10T19:59:11.222Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T19:59:11.222Z | DEBUG | [DISCOVER] [ACM_COMMON] Добавлен кандидат: /dev/ttyACM0 (real=/dev/ttyACM0)
+2026-12-10T19:59:11.222Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T19:59:11.223Z | TRACE | [DISCOVER] [EXTRA:/dev/serial/by-id/*] Пропускаю дубль /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_0B21AF6F09C5BF64-if00 -> /dev/ttyACM0
+2026-12-10T19:59:11.223Z | INFO  | [DISCOVER] (1.3 ms) Найдено уникальных портов: 1 -> ['/dev/ttyACM0']
+2026-12-10T19:59:11.223Z | DEBUG | [SELECT] Кандидаты (1): ['/dev/ttyACM0']
+2026-12-10T19:59:11.223Z | DEBUG | [SELECT] Шаг [1/1]: /dev/ttyACM0
+2026-12-10T19:59:11.224Z | INFO  | [PROBE] Проверка порта /dev/ttyACM0 @ 115200 baud
+2026-12-10T19:59:11.224Z | DEBUG | [PERM:PORT] Проверяю путь='/dev/ttyACM0' (abs='/dev/ttyACM0') от barma(1000):barma(1000)
+2026-12-10T19:59:11.224Z | TRACE | [PERM:PORT] Каталог /dev: mode=0o40755 owner=nfsnobody(65534):nfsnobody(65534)
+2026-12-10T19:59:11.224Z | DEBUG | [PERM:PORT] Объект /dev/ttyACM0: mode=0o20666 owner=nfsnobody(65534):nfsnobody(65534) in_group=True
+2026-12-10T19:59:11.224Z | DEBUG | [PERM:PORT] Владелец /dev/ttyACM0 (nfsnobody(65534):nfsnobody(65534)) отличается от текущего пользователя
+2026-12-10T19:59:11.225Z | DEBUG | [PERM:PORT] (0.9 ms) Итог проверки прав для /dev/ttyACM0: ok=True
+2026-12-10T19:59:11.225Z | DEBUG | [PROBE:OPEN] Открываю /dev/ttyACM0 через serial.Serial
+2026-12-10T19:59:11.228Z | INFO  | [PROBE:OPEN] (3.6 ms) Порт /dev/ttyACM0 открыт; is_open=True
+2026-12-10T19:59:11.779Z | DEBUG | [PROBE:RX_INIT] (550.5 ms) Стартовых данных на открытии порта нет
+2026-12-10T19:59:11.779Z | DEBUG | [PROBE:CMD] [1/3] Отправляю 'ver' (b'ver\r\n')
+2026-12-10T19:59:11.780Z | TRACE | [PROBE:CMD] [1/3] Записано 5 B, жду отклик 350 мс...
+2026-12-10T19:59:12.430Z | DEBUG | [PROBE:CMD] (651.0 ms) [1/3] Нет отклика на 'ver'
+2026-12-10T19:59:12.431Z | DEBUG | [PROBE:CMD] [2/3] Отправляю 'help' (b'help\r\n')
+2026-12-10T19:59:12.431Z | TRACE | [PROBE:CMD] [2/3] Записано 6 B, жду отклик 350 мс...
+2026-12-10T19:59:13.082Z | DEBUG | [PROBE:CMD] (651.2 ms) [2/3] Нет отклика на 'help'
+2026-12-10T19:59:13.082Z | DEBUG | [PROBE:CMD] [3/3] Отправляю '?' (b'?\r\n')
+2026-12-10T19:59:13.083Z | TRACE | [PROBE:CMD] [3/3] Записано 3 B, жду отклик 350 мс...
+2026-12-10T19:59:13.733Z | DEBUG | [PROBE:CMD] (650.9 ms) [3/3] Нет отклика на '?'
+2026-12-10T19:59:13.736Z | INFO  | [PROBE:DONE] (2512.7 ms) Порт /dev/ttyACM0 закрыт (got_reply=False)
+2026-12-10T19:59:13.736Z | DEBUG | [SELECT] Резервный открытый порт: /dev/ttyACM0
+2026-12-10T19:59:13.737Z | WARNING | [SELECT] (2515.0 ms) Отклик не получен, использую открытый порт: /dev/ttyACM0
+2026-12-10T19:59:13.737Z | DEBUG | [DB:OPEN] Открываю SQLite базу meshcore_telemetry.db
+2026-12-10T19:59:13.740Z | INFO  | [DB:OPEN] (2.9 ms) База SQLite инициализирована (WAL, таблицы готовы)
+2026-12-10T19:59:13.752Z | TRACE | [SIGNALS] Назначен обработчик SIGINT
+2026-12-10T19:59:13.753Z | TRACE | [SIGNALS] Назначен обработчик SIGTERM
+2026-12-10T19:59:13.753Z | INFO  | [MESHCORE:CREATE] Попытка [1/2] MeshCore.create_serial('/dev/ttyACM0', 115200) | sig=(port: str, baudrate: int = 115200, debug: bool = False, only_error: bool = False, default_timeout=None, auto_reconnect: bool = False, max_reconnect_attempts: int = 3, cx_dly: float = 0.1, rts=None, dtr=None) -> 'MeshCore'
+2026-12-10T19:59:21.775Z | ERROR | [MESHCORE:CREATE] (8021.7 ms) Попытка [1/2] MeshCore.create_serial('/dev/ttyACM0', 115200) вернул None
+2026-12-10T19:59:21.793Z | WARNING | [MESHCORE:RETRY] Повторная попытка создания MeshCore через 3 сек...
+2026-12-10T19:59:24.805Z | INFO  | [MESHCORE:CREATE] Попытка [2/2] MeshCore.create_serial('/dev/ttyACM0', 115200) | sig=(port: str, baudrate: int = 115200, debug: bool = False, only_error: bool = False, default_timeout=None, auto_reconnect: bool = False, max_reconnect_attempts: int = 3, cx_dly: float = 0.1, rts=None, dtr=None) -> 'MeshCore'
+2026-12-10T19:59:32.826Z | ERROR | [MESHCORE:CREATE] (8020.7 ms) Попытка [2/2] MeshCore.create_serial('/dev/ttyACM0', 115200) вернул None
+2026-12-10T19:59:32.837Z | ERROR | [MESHCORE:CREATE] Не удалось создать экземпляр MeshCore после всех попыток. Завершаю collector без падения.
+2026-12-10T19:59:32.842Z | DEBUG | [DB:CLOSE] Соединение с SQLite закрыто
+2026-12-10T19:59:32.842Z | INFO  | [EXIT] (21624.1 ms) Работа завершена
+2026-12-10T20:05:03.381Z | INFO  | [INIT] Старт | версий модулей: main=0.5.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.6.1, storage=0.4.0, collector=0.6.0
+2026-12-10T20:05:03.381Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T20:05:03.381Z | INFO  | [PATHS] Проверяю пути и права для БД и дебаг-лога
+2026-12-10T20:05:03.382Z | DEBUG | [PERM:DB] Проверяю путь='meshcore_telemetry.db' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db') от barma(1000):barma(1000)
+2026-12-10T20:05:03.382Z | TRACE | [PERM:DB] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T20:05:03.382Z | DEBUG | [PERM:DB] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T20:05:03.382Z | DEBUG | [PERM:DB] (0.9 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: ok=True
+2026-12-10T20:05:03.382Z | DEBUG | [PERM:LOG] Проверяю путь='meshcore_debug.log' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log') от barma(1000):barma(1000)
+2026-12-10T20:05:03.383Z | TRACE | [PERM:LOG] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T20:05:03.383Z | DEBUG | [PERM:LOG] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T20:05:03.383Z | DEBUG | [PERM:LOG] (0.6 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: ok=True
+2026-12-10T20:05:03.383Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T20:05:03.383Z | DEBUG | [DISCOVER] [ACM_COMMON] Добавлен кандидат: /dev/ttyACM0 (real=/dev/ttyACM0)
+2026-12-10T20:05:03.383Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T20:05:03.384Z | TRACE | [DISCOVER] [EXTRA:/dev/serial/by-id/*] Пропускаю дубль /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_0B21AF6F09C5BF64-if00 -> /dev/ttyACM0
+2026-12-10T20:05:03.385Z | INFO  | [DISCOVER] (1.6 ms) Найдено уникальных портов: 1 -> ['/dev/ttyACM0']
+2026-12-10T20:05:03.385Z | DEBUG | [SELECT] Кандидаты (1): ['/dev/ttyACM0']
+2026-12-10T20:05:03.385Z | DEBUG | [SELECT] Шаг [1/1]: /dev/ttyACM0
+2026-12-10T20:05:03.385Z | INFO  | [PROBE] Проверка порта /dev/ttyACM0 @ 115200 baud
+2026-12-10T20:05:03.385Z | DEBUG | [PERM:PORT] Проверяю путь='/dev/ttyACM0' (abs='/dev/ttyACM0') от barma(1000):barma(1000)
+2026-12-10T20:05:03.386Z | TRACE | [PERM:PORT] Каталог /dev: mode=0o40755 owner=nfsnobody(65534):nfsnobody(65534)
+2026-12-10T20:05:03.386Z | DEBUG | [PERM:PORT] Объект /dev/ttyACM0: mode=0o20666 owner=nfsnobody(65534):nfsnobody(65534) in_group=True
+2026-12-10T20:05:03.386Z | DEBUG | [PERM:PORT] Владелец /dev/ttyACM0 (nfsnobody(65534):nfsnobody(65534)) отличается от текущего пользователя
+2026-12-10T20:05:03.386Z | DEBUG | [PERM:PORT] (0.8 ms) Итог проверки прав для /dev/ttyACM0: ok=True
+2026-12-10T20:05:03.386Z | DEBUG | [PROBE:OPEN] Открываю /dev/ttyACM0 через serial.Serial
+2026-12-10T20:05:03.391Z | INFO  | [PROBE:OPEN] (4.5 ms) Порт /dev/ttyACM0 открыт; is_open=True
+2026-12-10T20:05:03.942Z | DEBUG | [PROBE:RX_INIT] (551.0 ms) Стартовых данных на открытии порта нет
+2026-12-10T20:05:03.942Z | DEBUG | [PROBE:CMD] [1/3] Отправляю 'ver' (b'ver\r\n')
+2026-12-10T20:05:03.943Z | TRACE | [PROBE:CMD] [1/3] Записано 5 B, жду отклик 350 мс...
+2026-12-10T20:05:04.593Z | DEBUG | [PROBE:CMD] (651.0 ms) [1/3] Нет отклика на 'ver'
+2026-12-10T20:05:04.594Z | DEBUG | [PROBE:CMD] [2/3] Отправляю 'help' (b'help\r\n')
+2026-12-10T20:05:04.594Z | TRACE | [PROBE:CMD] [2/3] Записано 6 B, жду отклик 350 мс...
+2026-12-10T20:05:05.245Z | DEBUG | [PROBE:CMD] (651.1 ms) [2/3] Нет отклика на 'help'
+2026-12-10T20:05:05.245Z | DEBUG | [PROBE:CMD] [3/3] Отправляю '?' (b'?\r\n')
+2026-12-10T20:05:05.245Z | TRACE | [PROBE:CMD] [3/3] Записано 3 B, жду отклик 350 мс...
+2026-12-10T20:05:05.896Z | DEBUG | [PROBE:CMD] (650.8 ms) [3/3] Нет отклика на '?'
+2026-12-10T20:05:05.899Z | INFO  | [PROBE:DONE] (2513.9 ms) Порт /dev/ttyACM0 закрыт (got_reply=False)
+2026-12-10T20:05:05.899Z | DEBUG | [SELECT] Резервный открытый порт: /dev/ttyACM0
+2026-12-10T20:05:05.899Z | WARNING | [SELECT] (2516.2 ms) Отклик не получен, использую открытый порт: /dev/ttyACM0
+2026-12-10T20:05:05.899Z | DEBUG | [DB:OPEN] Открываю SQLite базу meshcore_telemetry.db
+2026-12-10T20:05:05.902Z | INFO  | [DB:OPEN] (2.2 ms) База SQLite инициализирована (WAL, таблицы готовы)
+2026-12-10T20:05:05.914Z | TRACE | [SIGNALS] Назначен обработчик SIGINT
+2026-12-10T20:05:05.914Z | TRACE | [SIGNALS] Назначен обработчик SIGTERM
+2026-12-10T20:05:05.914Z | INFO  | [MESHCORE:CREATE] Попытка [1/2] MeshCore.create_serial('/dev/ttyACM0', 115200) | sig=(port: str, baudrate: int = 115200, debug: bool = False, only_error: bool = False, default_timeout=None, auto_reconnect: bool = False, max_reconnect_attempts: int = 3, cx_dly: float = 0.1, rts=None, dtr=None) -> 'MeshCore'
+2026-12-10T20:05:13.937Z | ERROR | [MESHCORE:CREATE] (8022.2 ms) Попытка [1/2] MeshCore.create_serial('/dev/ttyACM0', 115200) вернул None
+2026-12-10T20:05:13.948Z | WARNING | [MESHCORE:RETRY] Повторная попытка создания MeshCore через 3 сек...
+2026-12-10T20:05:16.953Z | INFO  | [MESHCORE:CREATE] Попытка [2/2] MeshCore.create_serial('/dev/ttyACM0', 115200) | sig=(port: str, baudrate: int = 115200, debug: bool = False, only_error: bool = False, default_timeout=None, auto_reconnect: bool = False, max_reconnect_attempts: int = 3, cx_dly: float = 0.1, rts=None, dtr=None) -> 'MeshCore'
+2026-12-10T20:05:24.974Z | ERROR | [MESHCORE:CREATE] (8020.8 ms) Попытка [2/2] MeshCore.create_serial('/dev/ttyACM0', 115200) вернул None
+2026-12-10T20:05:24.990Z | ERROR | [MESHCORE:CREATE] Не удалось создать экземпляр MeshCore после всех попыток. Завершаю collector без падения.
+2026-12-10T20:05:24.995Z | DEBUG | [DB:CLOSE] Соединение с SQLite закрыто
+2026-12-10T20:05:24.995Z | INFO  | [EXIT] (21615.0 ms) Работа завершена
+2026-12-10T20:29:55.301Z | INFO  | [INIT] Старт | версий модулей: main=0.5.0, pkg=0.4.0, config=0.4.0, logger=0.4.0, serial_diag=0.6.1, storage=0.4.0, collector=0.6.0
+2026-12-10T20:29:55.301Z | DEBUG | [INIT] Параметры | port='auto' | baud=115200 | fallback=True | extra=True | ttys=False | db='meshcore_telemetry.db' | log='meshcore_debug.log' | cmds=['ver', 'help', '?']
+2026-12-10T20:29:55.301Z | INFO  | [PATHS] Проверяю пути и права для БД и дебаг-лога
+2026-12-10T20:29:55.302Z | DEBUG | [PERM:DB] Проверяю путь='meshcore_telemetry.db' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db') от barma(1000):barma(1000)
+2026-12-10T20:29:55.302Z | TRACE | [PERM:DB] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T20:29:55.303Z | DEBUG | [PERM:DB] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T20:29:55.303Z | DEBUG | [PERM:DB] (1.3 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_telemetry.db: ok=True
+2026-12-10T20:29:55.303Z | DEBUG | [PERM:LOG] Проверяю путь='meshcore_debug.log' (abs='/home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log') от barma(1000):barma(1000)
+2026-12-10T20:29:55.303Z | TRACE | [PERM:LOG] Каталог /home/barma/PycharmProjects/MESHCORE-TELE/src: mode=0o40755 owner=barma(1000):barma(1000)
+2026-12-10T20:29:55.304Z | DEBUG | [PERM:LOG] Объект /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: mode=0o100644 owner=barma(1000):barma(1000) in_group=True
+2026-12-10T20:29:55.304Z | DEBUG | [PERM:LOG] (0.7 ms) Итог проверки прав для /home/barma/PycharmProjects/MESHCORE-TELE/src/meshcore_debug.log: ok=True
+2026-12-10T20:29:55.304Z | INFO  | [SELECT] Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)
+2026-12-10T20:29:55.304Z | DEBUG | [DISCOVER] [ACM_COMMON] Добавлен кандидат: /dev/ttyACM0 (real=/dev/ttyACM0)
+2026-12-10T20:29:55.304Z | TRACE | [DISCOVER] [ACM_COMMON] Путь /dev/ttyACM1 отсутствует
+2026-12-10T20:29:55.305Z | TRACE | [DISCOVER] [EXTRA:/dev/serial/by-id/*] Пропускаю дубль /dev/serial/by-id/usb-Nologo_ProMicro_NRF52840_0B21AF6F09C5BF64-if00 -> /dev/ttyACM0
+2026-12-10T20:29:55.305Z | INFO  | [DISCOVER] (1.4 ms) Найдено уникальных портов: 1 -> ['/dev/ttyACM0']
+2026-12-10T20:29:55.306Z | DEBUG | [SELECT] Кандидаты (1): ['/dev/ttyACM0']
+2026-12-10T20:29:55.306Z | DEBUG | [SELECT] Шаг [1/1]: /dev/ttyACM0
+2026-12-10T20:29:55.306Z | INFO  | [PROBE] Проверка порта /dev/ttyACM0 @ 115200 baud
+2026-12-10T20:29:55.306Z | DEBUG | [PERM:PORT] Проверяю путь='/dev/ttyACM0' (abs='/dev/ttyACM0') от barma(1000):barma(1000)
+2026-12-10T20:29:55.306Z | TRACE | [PERM:PORT] Каталог /dev: mode=0o40755 owner=nfsnobody(65534):nfsnobody(65534)
+2026-12-10T20:29:55.306Z | DEBUG | [PERM:PORT] Объект /dev/ttyACM0: mode=0o20666 owner=nfsnobody(65534):nfsnobody(65534) in_group=True
+2026-12-10T20:29:55.307Z | DEBUG | [PERM:PORT] Владелец /dev/ttyACM0 (nfsnobody(65534):nfsnobody(65534)) отличается от текущего пользователя
+2026-12-10T20:29:55.307Z | DEBUG | [PERM:PORT] (0.8 ms) Итог проверки прав для /dev/ttyACM0: ok=True
+2026-12-10T20:29:55.307Z | DEBUG | [PROBE:OPEN] Открываю /dev/ttyACM0 через serial.Serial
+2026-12-10T20:29:55.308Z | INFO  | [PROBE:OPEN] (0.6 ms) Порт /dev/ttyACM0 открыт; is_open=True
+2026-12-10T20:29:55.858Z | DEBUG | [PROBE:RX_INIT] (550.6 ms) Стартовых данных на открытии порта нет
+2026-12-10T20:29:55.859Z | DEBUG | [PROBE:CMD] [1/3] Отправляю 'ver' (b'ver\r\n')
+2026-12-10T20:29:56.860Z | WARNING | [PROBE:ERROR] (1554.2 ms) Ошибка при работе с /dev/ttyACM0: Write timeout
+2026-12-10T20:29:56.860Z | ERROR | [SELECT] (1556.4 ms) Ни один порт открыть не удалось
+2026-12-10T20:29:56.861Z | ERROR | [INIT] (1560.1 ms) Рабочий порт не найден/не выбран. Завершаю работу.
