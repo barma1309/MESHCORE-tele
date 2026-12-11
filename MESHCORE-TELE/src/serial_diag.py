@@ -1,12 +1,28 @@
-"""Поиск типовых портов, проверка путей и прав доступа, диагностика команд."""
+"""Поиск типовых портов, проверка путей и прав доступа, диагностика команд и сводка устройства."""
 
 import glob
-import grp
+import json
 import logging
 import os
-import pwd
+import sys
 import time
+from typing import Any
+
 import serial
+from serial.tools import list_ports
+
+_IS_WINDOWS = sys.platform == "win32"
+
+if not _IS_WINDOWS:
+    try:
+        import grp
+        import pwd
+    except ImportError:
+        grp = None
+        pwd = None
+else:
+    grp = None
+    pwd = None
 
 from config import (
     COMMON_ACM_PORTS,
@@ -15,20 +31,53 @@ from config import (
 )
 from logger import log_op
 
-__version__ = "0.6.1"
+__version__ = "0.6.2"
 __module_name__ = "serial_diag"
 
 
-def _format_owner(uid: int, gid: int) -> str:
-    try:
-        user_name = pwd.getpwuid(uid).pw_name
-    except KeyError:
+def _format_owner(uid: int | None, gid: int | None) -> str:
+    if _IS_WINDOWS or uid is None or gid is None:
+        user_name = os.environ.get("USERNAME") or os.environ.get("USER") or "windows-user"
+        return f"{user_name}:win32"
+
+    if pwd is not None:
+        try:
+            user_name = pwd.getpwuid(uid).pw_name
+        except KeyError:
+            user_name = str(uid)
+    else:
         user_name = str(uid)
-    try:
-        group_name = grp.getgrgid(gid).gr_name
-    except KeyError:
+
+    if grp is not None:
+        try:
+            group_name = grp.getgrgid(gid).gr_name
+        except KeyError:
+            group_name = str(gid)
+    else:
         group_name = str(gid)
+
     return f"{user_name}({uid}):{group_name}({gid})"
+
+
+def _norm_port(p: str) -> str:
+    if _IS_WINDOWS and p.upper().startswith("COM"):
+        return p.upper()
+    return os.path.realpath(p)
+
+
+def get_port_description(port: str) -> str:
+    """Возвращает системное описание COM/TTY-порта (включая VID:PID на Windows, если есть)."""
+    target = port.upper() if _IS_WINDOWS else port
+    for info in list_ports.comports():
+        dev = (info.device or "").upper() if _IS_WINDOWS else (info.device or "")
+        if dev == target:
+            vid_pid = (
+                f" [VID:PID {info.vid:04X}:{info.pid:04X}]"
+                if info.vid is not None and info.pid is not None
+                else ""
+            )
+            return f"{info.description or 'unknown'}{vid_pid}"
+    return "не найдено в списке портов"
 
 
 def check_path_permissions(
@@ -42,11 +91,66 @@ def check_path_permissions(
 ) -> bool:
     """
     Проверяет путь и права доступа к файлу/устройству и его родительскому каталогу.
+    На Windows проверяет доступность пути/каталога без POSIX uid/gid/grp.
     Для узлов устройств в /dev (check_parent_write=False) не требует права записи в сам /dev.
     """
     t0 = time.monotonic()
+
+    if _IS_WINDOWS and target_path.upper().startswith("COM"):
+        exists_com = any(p.device.upper() == target_path.upper() for p in list_ports.comports())
+        log_op(
+            logger,
+            f"PERM:{label}",
+            f"Windows COM-порт {target_path!r}: detected={exists_com}",
+            "DEBUG",
+            (time.monotonic() - t0) * 1000,
+        )
+        return exists_com
+
     abs_path = os.path.abspath(target_path)
     parent_dir = os.path.dirname(abs_path) or "."
+
+    if _IS_WINDOWS:
+        log_op(
+            logger,
+            f"PERM:{label}",
+            f"Проверяю путь={target_path!r} (abs={abs_path!r}) от {_format_owner(None, None)}",
+            "DEBUG",
+        )
+        if not os.path.exists(parent_dir):
+            log_op(logger, f"PERM:{label}", f"Родительский каталог {parent_dir} не существует", "WARN")
+            return False
+
+        if not os.path.lexists(abs_path):
+            can_create = (
+                os.access(parent_dir, os.W_OK) if (need_write and check_parent_write) else False
+            )
+            log_op(
+                logger,
+                f"PERM:{label}",
+                f"Объект {abs_path} ещё не создан; каталог {parent_dir} доступен={can_create}",
+                "DEBUG",
+                (time.monotonic() - t0) * 1000,
+            )
+            return can_create
+
+        ok = True
+        if need_read and not os.access(abs_path, os.R_OK):
+            log_op(logger, f"PERM:{label}", f"Нет права на чтение (R_OK) для {abs_path}", "WARN")
+            ok = False
+        if need_write and not os.access(abs_path, os.W_OK):
+            log_op(logger, f"PERM:{label}", f"Нет права на запись (W_OK) для {abs_path}", "WARN")
+            ok = False
+
+        log_op(
+            logger,
+            f"PERM:{label}",
+            f"Итог проверки прав для {abs_path}: ok={ok}",
+            "DEBUG" if ok else "WARN",
+            (time.monotonic() - t0) * 1000,
+        )
+        return ok
+
     euid = os.geteuid()
     egid = os.getegid()
 
@@ -97,7 +201,11 @@ def check_path_permissions(
             "DEBUG",
             (time.monotonic() - t0) * 1000,
         )
-        return os.access(parent_dir, os.W_OK | os.X_OK) if (need_write and check_parent_write) else False
+        return (
+            os.access(parent_dir, os.W_OK | os.X_OK)
+            if (need_write and check_parent_write)
+            else False
+        )
 
     resolved_path = abs_path
     if os.path.islink(abs_path):
@@ -156,7 +264,7 @@ def check_path_permissions(
         log_op(logger, f"PERM:{label}", f"Нет права на выполнение (X_OK) для {resolved_path}", "WARN")
         ok = False
 
-    if not ok and euid != 0 and not in_group:
+    if not ok and euid != 0 and not in_group and grp is not None:
         try:
             dev_grp = grp.getgrgid(st.st_gid).gr_name
             log_op(
@@ -176,6 +284,7 @@ def check_path_permissions(
         (time.monotonic() - t0) * 1000,
     )
     return ok
+
 
 def check_runtime_paths(
     logger: logging.Logger,
@@ -204,9 +313,30 @@ def discover_serial_ports(
     include_extra: bool = True,
     include_legacy_ttys: bool = False,
 ) -> list[str]:
-    """Собирает уникальные порты, начиная с /dev/ttyACM0 и /dev/ttyACM1."""
+    """Собирает уникальные порты: COM* на Windows или /dev/ttyACM* на POSIX."""
     t0 = time.monotonic()
     found: list[str] = []
+
+    if _IS_WINDOWS:
+        for port_info in list_ports.comports():
+            dev = port_info.device
+            if dev and dev not in found:
+                found.append(dev)
+                log_op(
+                    logger,
+                    "DISCOVER",
+                    f"[WIN_COM] Добавлен кандидат: {dev} ({port_info.description})",
+                    "DEBUG",
+                )
+        log_op(
+            logger,
+            "DISCOVER",
+            f"Найдено уникальных портов: {len(found)} -> {found}",
+            "INFO",
+            (time.monotonic() - t0) * 1000,
+        )
+        return found
+
     seen_real: set[str] = set()
 
     def _add(path: str, source: str) -> None:
@@ -268,7 +398,7 @@ def probe_single_port(
         log_op(logger, "PROBE:PERMS", f"Проверка пути/прав для {port} не пройдена", "WARN")
         return False, False
 
-    real_path = os.path.realpath(port)
+    real_path = port if (_IS_WINDOWS and port.upper().startswith("COM")) else os.path.realpath(port)
     got_reply = False
     t_open = time.monotonic()
     log_op(logger, "PROBE:OPEN", f"Открываю {real_path} через serial.Serial", "DEBUG")
@@ -402,10 +532,10 @@ def select_port_and_diagnose(
                 include_extra=include_extra,
                 include_legacy_ttys=include_legacy_ttys,
             ):
-                if os.path.realpath(p) != os.path.realpath(configured_port) and p not in candidates:
+                if _norm_port(p) != _norm_port(configured_port) and p not in candidates:
                     candidates.append(p)
     else:
-        log_op(logger, "SELECT", "Автопоиск (приоритет /dev/ttyACM0 и /dev/ttyACM1)", "INFO")
+        log_op(logger, "SELECT", "Автопоиск портов", "INFO")
         candidates = discover_serial_ports(
             logger,
             include_extra=include_extra,
@@ -458,3 +588,134 @@ def select_port_and_diagnose(
 
     log_op(logger, "SELECT", "Ни один порт открыть не удалось", "ERROR", (time.monotonic() - t0) * 1000)
     return None
+
+
+def _format_mode(self_info: dict[str, Any], device_info: dict[str, Any]) -> str:
+    """Формирует понятное описание режима работы узла по данным прошивки."""
+    parts = ["USB Serial Companion (binary MeshCore)"]
+    adv_type = self_info.get("adv_type")
+    if adv_type is not None:
+        parts.append(f"adv_type={adv_type}")
+    role = device_info.get("role") or device_info.get("mode")
+    if role:
+        parts.append(f"role={role}")
+    return " | ".join(parts)
+
+
+async def print_and_log_device_summary(
+    mc: Any,
+    port: str,
+    baudrate: int,
+    logger: logging.Logger | None = None,
+) -> dict[str, Any]:
+    """Собирает и выводит информацию об устройстве, режиме, прошивке и настройках."""
+    info = dict(getattr(mc, "self_info", None) or {})
+    device_payload: dict[str, Any] = {}
+
+    commands = getattr(mc, "commands", None)
+    if commands is not None and hasattr(commands, "send_device_query"):
+        try:
+            ev = await commands.send_device_query()
+            if ev is not None and isinstance(getattr(ev, "payload", None), dict):
+                device_payload = dict(ev.payload)
+        except Exception as exc:
+            device_payload = {"device_query_error": str(exc)}
+
+    stats_core: dict[str, Any] = {}
+    if commands is not None and hasattr(commands, "get_stats_core"):
+        try:
+            ev_stats = await commands.get_stats_core()
+            if ev_stats is not None and isinstance(getattr(ev_stats, "payload", None), dict):
+                stats_core = dict(ev_stats.payload)
+        except Exception:
+            pass
+
+    port_desc = get_port_description(port)
+    mode_str = _format_mode(info, device_payload)
+
+    firmware_ver = (
+        device_payload.get("fw_ver")
+        or device_payload.get("firmware_version")
+        or device_payload.get("version")
+        or device_payload.get("ver")
+        or info.get("fw_ver")
+        or "не передаётся в SELF_INFO / device_query"
+    )
+    board_or_hw = (
+        device_payload.get("model")
+        or device_payload.get("board")
+        or device_payload.get("hw_model")
+        or f"Порт: {port_desc}"
+    )
+
+    summary = {
+        "port": port,
+        "baudrate": baudrate,
+        "port_description": port_desc,
+        "mode": mode_str,
+        "name": info.get("name"),
+        "public_key": info.get("public_key"),
+        "board_or_port_hw": board_or_hw,
+        "firmware_version": firmware_ver,
+        "radio": {
+            "freq_mhz": info.get("radio_freq"),
+            "bw_khz": info.get("radio_bw"),
+            "sf": info.get("radio_sf"),
+            "cr": info.get("radio_cr"),
+            "tx_power_dbm": info.get("tx_power"),
+            "max_tx_power_dbm": info.get("max_tx_power"),
+        },
+        "telemetry_modes": {
+            "base": info.get("telemetry_mode_base"),
+            "loc": info.get("telemetry_mode_loc"),
+            "env": info.get("telemetry_mode_env"),
+        },
+        "contacts": {
+            "manual_add_contacts": info.get("manual_add_contacts"),
+            "multi_acks": info.get("multi_acks"),
+            "adv_loc_policy": info.get("adv_loc_policy"),
+            "adv_coords": [info.get("adv_lat"), info.get("adv_lon")],
+            "cached_contacts_count": len(getattr(mc, "contacts", None) or {}),
+        },
+        "device_query_raw": device_payload or None,
+        "stats_core": stats_core or None,
+    }
+
+    lines = [
+        "=== СВОДКА УСТРОЙСТВА MESHCORE ===",
+        f"Порт / скорость : {port} @ {baudrate} ({port_desc})",
+        f"Режим работы   : {mode_str}",
+        f"Имя узла       : {info.get('name')} | Ключ: {str(info.get('public_key') or '')[:16]}...",
+        f"Плата / порт   : {board_or_hw}",
+        f"Версия прошивк.: {firmware_ver}",
+        (
+            "Радио          : "
+            f"{info.get('radio_freq')} MHz | BW {info.get('radio_bw')} kHz | "
+            f"SF{info.get('radio_sf')} | CR{info.get('radio_cr')} | "
+            f"TX {info.get('tx_power')}/{info.get('max_tx_power')} dBm"
+        ),
+        (
+            "Телеметрия     : "
+            f"base={info.get('telemetry_mode_base')}, "
+            f"loc={info.get('telemetry_mode_loc')}, "
+            f"env={info.get('telemetry_mode_env')}"
+        ),
+        (
+            "Контакты / adv : "
+            f"manual_add={info.get('manual_add_contacts')}, "
+            f"multi_acks={info.get('multi_acks')}, "
+            f"loc_policy={info.get('adv_loc_policy')}, "
+            f"coords=({info.get('adv_lat')}, {info.get('adv_lon')}), "
+            f"в кэше={len(getattr(mc, 'contacts', None) or {})}"
+        ),
+    ]
+    if device_payload:
+        lines.append(f"Device query   : {json.dumps(device_payload, ensure_ascii=False, default=str)}")
+    lines.append("==================================")
+
+    text_block = "\n".join(lines)
+    print(text_block)
+    if logger is not None:
+        logger.info("\n%s", text_block)
+
+    return summary

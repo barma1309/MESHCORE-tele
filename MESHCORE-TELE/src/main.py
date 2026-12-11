@@ -12,11 +12,11 @@ from config import __version__ as config_version
 from logger import __version__ as logger_version
 from logger import create_logger, log_op
 from serial_diag import __version__ as diag_version
-from serial_diag import check_runtime_paths, select_port_and_diagnose
+from serial_diag import check_runtime_paths, get_port_description, select_port_and_diagnose
 from storage import TelemetryStorage
 from storage import __version__ as storage_version
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 __module_name__ = "main"
 
 
@@ -70,10 +70,22 @@ async def async_main() -> int:
         )
         return 1
 
+    port_desc = get_port_description(selected_port)
+    log_op(
+        logger,
+        "PORT_INFO",
+        f"Выбран порт {selected_port} @ {settings.baudrate} | описание: {port_desc}",
+        "INFO",
+    )
+
     storage = TelemetryStorage(settings.db_path, logger)
     await storage.open()
     try:
-        await storage.write_diag("INFO", "INIT", f"Выбран порт {selected_port} @ {settings.baudrate}")
+        await storage.write_diag(
+            "INFO",
+            "INIT",
+            f"Выбран порт {selected_port} @ {settings.baudrate} ({port_desc})",
+        )
         await run_collector(
             port=selected_port,
             baudrate=settings.baudrate,
