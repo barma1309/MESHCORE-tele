@@ -1,265 +1,208 @@
-"""Интерактивный диалог настройки узла MeshCore после вывода сводки."""
+"""Non-blocking startup interactive prompt with TTY checks and timeout handling."""
+
+from __future__ import annotations
 
 import asyncio
+import os
 import sys
+import time
 from typing import Any
 
 from logger import log_op
-from storage import TelemetryStorage
 
-__version__ = "0.2.1"
-__module_name__ = "node_config_window"
+__version__ = "0.9.4"
 
 
-def _read_line_sync(prompt: str) -> str:
+def _parse_bool_env(name: str, default: bool = True) -> bool:
+    """Parse a boolean flag from the environment."""
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() not in ("0", "false", "no", "off")
+
+
+def is_config_window_enabled(
+    no_config_window_flag: bool = False,
+    enabled_from_settings: bool = True,
+) -> bool:
+    """Return True if the startup prompt is allowed by CLI flag, settings, and env."""
+    if no_config_window_flag or not enabled_from_settings:
+        return False
+    return _parse_bool_env("MESHCORE_CONFIG_WINDOW", default=True)
+
+
+def _has_interactive_stdin() -> bool:
+    """Return True only when standard input is open and attached to a TTY."""
+    if sys.stdin is None or sys.stdin.closed:
+        return False
+    try:
+        return bool(sys.stdin.isatty())
+    except Exception:
+        return False
+
+
+def _prompt_line_nonblocking(prompt: str, timeout_sec: float) -> str | None:
+    """
+    Display `prompt` and wait up to `timeout_sec` for a line without leaving a blocked
+    reader thread behind after timeout. Uses `msvcrt` on Windows and `select` on POSIX.
+    """
     sys.stdout.write(prompt)
     sys.stdout.flush()
-    return sys.stdin.readline()
 
+    end_ts = time.monotonic() + max(0.0, timeout_sec)
 
-async def _ask_enter_edit_mode(timeout_sec: float = 30.0) -> bool:
-    """Спрашивает оператора в прямом диалоге; при Enter или таймауте возвращает False."""
-    prompt = (
-        f"\nИзменить настройки узла (имя, freq, bw, sf, cr)? "
-        f"[y/N, Enter = пропустить, ожидание {int(timeout_sec)} сек]: "
-    )
-    try:
-        line = await asyncio.wait_for(
-            asyncio.to_thread(_read_line_sync, prompt),
-            timeout=timeout_sec,
-        )
-    except asyncio.TimeoutError:
-        print("\nВремя ожидания истекло (30 сек). Возврат в штатный режим.")
-        return False
-    except (EOFError, KeyboardInterrupt):
-        print("\nВвод прерван. Возврат в штатный режим.")
-        return False
+    if os.name == "nt":
+        import msvcrt
 
-    answer = line.strip().lower()
-    return answer in ("y", "yes", "д", "да", "1", "true", "edit", "cfg")
+        buf: list[str] = []
+        while time.monotonic() < end_ts:
+            if msvcrt.kbhit():
+                ch = msvcrt.getwch()
+                if ch in ("\r", "\n"):
+                    sys.stdout.write("\n")
+                    sys.stdout.flush()
+                    return "".join(buf).strip()
+                if ch == "\x08":
+                    if buf:
+                        buf.pop()
+                        sys.stdout.write("\b \b")
+                        sys.stdout.flush()
+                elif ch == "\x03":
+                    raise KeyboardInterrupt
+                else:
+                    buf.append(ch)
+                    sys.stdout.write(ch)
+                    sys.stdout.flush()
+            time.sleep(0.05)
+        sys.stdout.write("\n")
+        sys.stdout.flush()
+        return None
 
+    import select
 
-def _prompt_str(label: str, current: Any, fallback: str = "") -> str:
-    default_val = str(current) if current is not None else fallback
-    raw = input(
-        f"{label} [сейчас на устройстве: {default_val!r} | Enter = оставить]: "
-    ).strip()
-    return raw if raw else default_val
-
-
-def _prompt_float(label: str, current: Any, fallback: float) -> float:
-    default_val = float(current) if current is not None else float(fallback)
     while True:
-        raw = (
-            input(f"{label} [сейчас на устройстве: {default_val} | Enter = оставить]: ")
-            .strip()
-            .replace(",", ".")
-        )
-        if not raw:
-            return default_val
-        try:
-            return float(raw)
-        except ValueError:
-            print("  Введите число (например, 433.65 или 125.0) или нажмите Enter.")
+        remaining = end_ts - time.monotonic()
+        if remaining <= 0:
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+            return None
+        readable, _, _ = select.select([sys.stdin], [], [], min(remaining, 0.1))
+        if readable:
+            line = sys.stdin.readline()
+            if not line:
+                return None
+            return line.rstrip("\r\n").strip()
 
 
-def _prompt_int(label: str, current: Any, fallback: int) -> int:
-    default_val = int(current) if current is not None else int(fallback)
-    while True:
-        raw = (
-            input(f"{label} [сейчас на устройстве: {default_val} | Enter = оставить]: ")
-            .strip()
-        )
-        if not raw:
-            return default_val
-        try:
-            return int(raw)
-        except ValueError:
-            print("  Введите целое число (например, 8) или нажмите Enter.")
+async def run_config_window(
+    mc: Any = None,
+    logger: Any = None,
+    timeout_sec: int = 30,
+    no_config_window_flag: bool = False,
+    enabled_from_settings: bool = True,
+) -> dict[str, Any]:
+    """
+    Run a short interactive prompt after connecting:
+    - Enter / 's' / 'skip': continue normal collection
+    - 'm' / 'metrics': trigger an immediate stats query if available
+    - 'i' / 'info': trigger a device info query if available
+    """
+    t0 = time.perf_counter()
+    result: dict[str, Any] = {"answered": False, "choice": None, "action_taken": None}
 
-
-def _prompt_yes_no(label: str, default: bool = True) -> bool:
-    hint = "Y/n" if default else "y/N"
-    raw = input(f"{label} [{hint}]: ").strip().lower()
-    if not raw:
-        return default
-    return raw in ("y", "yes", "д", "да", "1", "true")
-
-
-async def _try_reboot_node(mc: Any, storage: TelemetryStorage, logger: Any) -> bool:
-    """Пробует перезагрузить узел через доступный метод mc.commands, если он есть."""
-    commands = getattr(mc, "commands", None)
-    if commands is None:
-        log_op(logger, "NODE_CFG", "Объект mc.commands недоступен, перезагрузка пропущена", "WARN")
-        return False
-
-    reboot_method = None
-    for attr_name in ("reboot", "send_reboot", "restart"):
-        if hasattr(commands, attr_name) and callable(getattr(commands, attr_name)):
-            reboot_method = getattr(commands, attr_name)
-            log_op(logger, "NODE_CFG", f"Вызываю команду перезагрузки {attr_name}()...", "INFO")
-            break
-
-    if reboot_method is None:
+    if not is_config_window_enabled(
+        no_config_window_flag=no_config_window_flag,
+        enabled_from_settings=enabled_from_settings,
+    ):
         log_op(
             logger,
-            "NODE_CFG",
-            "В mc.commands нет метода reboot/send_reboot; перезагрузка пропущена",
-            "WARN",
+            "CONFIG_WINDOW",
+            "Startup prompt disabled by flag or environment",
+            "INFO",
+            started_at=t0,
         )
-        return False
+        return result
 
-    try:
-        res = reboot_method()
-        if asyncio.iscoroutine(res):
-            ev = await res
-            log_op(logger, "NODE_CFG", f"Результат перезагрузки: {ev}", "INFO")
-        await storage.write_diag("INFO", "NODE_CFG", "Выполнена команда перезагрузки узла")
-        return True
-    except Exception as exc:
-        err_msg = f"Ошибка при вызове перезагрузки узла: {type(exc).__name__}: {exc}"
-        log_op(logger, "NODE_CFG", err_msg, "WARN")
-        await storage.write_diag("WARN", "NODE_CFG", err_msg)
-        return False
+    if not _has_interactive_stdin():
+        log_op(
+            logger,
+            "CONFIG_WINDOW",
+            "Interactive stdin (TTY) unavailable; skipping prompt",
+            "INFO",
+            started_at=t0,
+        )
+        return result
 
-
-async def _close_stale_session(mc: Any, logger: Any) -> None:
-    """Аккуратно закрывает старый сеанс MeshCore перед переподключением после reboot."""
-    if mc is None:
-        return
-    if hasattr(mc, "stop_auto_message_fetching"):
-        try:
-            await mc.stop_auto_message_fetching()
-        except Exception:
-            pass
-    if hasattr(mc, "disconnect"):
-        try:
-            await mc.disconnect()
-            log_op(logger, "NODE_CFG", "Старый сеанс MeshCore закрыт перед переподключением", "DEBUG")
-        except Exception as exc:
-            log_op(
-                logger,
-                "NODE_CFG",
-                f"Закрытие старого сеанса после reboot завершилось с предупреждением: {exc}",
-                "DEBUG",
-            )
-
-
-async def maybe_configure_node_window(
-    mc: Any,
-    port: str,
-    baudrate: int,
-    storage: TelemetryStorage,
-    logger: Any,
-    window_sec: float = 30.0,
-    post_reboot_wait_sec: float = 3.0,
-) -> bool:
-    """
-    Открывает прямой диалог настройки на window_sec секунд.
-    Возвращает True, если устройство было перезагружено и требуется переподключение.
-    """
     log_op(
         logger,
-        "NODE_CFG",
-        f"Окно диалога настройки узла ({int(window_sec)} сек): ожидание ответа оператора",
+        "CONFIG_WINDOW",
+        f"Opened interactive startup prompt for {timeout_sec}s",
         "INFO",
+        started_at=t0,
+        timeout_sec=timeout_sec,
     )
 
-    want_edit = await _ask_enter_edit_mode(window_sec)
-    if not want_edit:
-        info_msg = "Настройка пропущена. Возврат в штатный режим."
-        print(info_msg)
-        log_op(logger, "NODE_CFG", info_msg, "INFO")
-        return False
+    prompt = (
+        f"\n[Startup Prompt ({timeout_sec}s)] Choose action "
+        "([Enter]/s = continue, m = poll metrics now, i = device info): "
+    )
+    answer = await asyncio.to_thread(_prompt_line_nonblocking, prompt, float(timeout_sec))
 
-    log_op(logger, "NODE_CFG", "Оператор выбрал изменение настроек узла", "INFO")
-    await storage.write_diag("INFO", "NODE_CFG", "Оператор вошёл в режим настройки узла")
-
-    info = dict(getattr(mc, "self_info", None) or {})
-    cur_name = info.get("name", "")
-    cur_freq = info.get("radio_freq", 433.65)
-    cur_bw = info.get("radio_bw", 125.0)
-    cur_sf = info.get("radio_sf", 8)
-    cur_cr = info.get("radio_cr", 8)
-
-    print("\n--- Ввод новых параметров узла ---")
-    try:
-        new_name = await asyncio.to_thread(_prompt_str, "Имя узла (name)", cur_name, "")
-        new_freq = await asyncio.to_thread(_prompt_float, "Частота MHz (freq)", cur_freq, 433.65)
-        new_bw = await asyncio.to_thread(_prompt_float, "Полоса kHz (bw)", cur_bw, 125.0)
-        new_sf = await asyncio.to_thread(_prompt_int, "Spreading Factor (sf)", cur_sf, 8)
-        new_cr = await asyncio.to_thread(_prompt_int, "Coding Rate (cr)", cur_cr, 8)
-        do_reboot = await asyncio.to_thread(
-            _prompt_yes_no, "Перезагрузить устройство после применения настроек?", True
+    if answer is None:
+        log_op(
+            logger,
+            "CONFIG_WINDOW",
+            "Startup prompt timed out; continuing collector",
+            "INFO",
+            started_at=t0,
         )
-    except (KeyboardInterrupt, EOFError):
-        warn_msg = "Ввод параметров прерван оператором. Возврат в штатный режим."
-        print(f"\n{warn_msg}")
-        log_op(logger, "NODE_CFG", warn_msg, "WARN")
-        return False
+        return result
 
-    commands = getattr(mc, "commands", None)
-    if commands is None:
-        err_msg = "Не найден mc.commands для отправки настроек"
-        print(err_msg)
-        log_op(logger, "NODE_CFG", err_msg, "ERROR")
-        return False
+    choice = answer.lower()
+    result["answered"] = True
+    result["choice"] = choice
 
-    rebooted = False
-    try:
-        if str(new_name) != str(cur_name):
-            res_name = await commands.set_name(str(new_name))
-            log_op(logger, "NODE_CFG", f"set_name({new_name!r}) -> {res_name}", "INFO")
-            await storage.write_diag("INFO", "NODE_CFG", f"Изменено имя узла на {new_name!r}")
-        else:
-            log_op(logger, "NODE_CFG", "Имя узла не изменено", "DEBUG")
-
-        radio_changed = (
-            float(new_freq) != float(cur_freq)
-            or float(new_bw) != float(cur_bw)
-            or int(new_sf) != int(cur_sf)
-            or int(new_cr) != int(cur_cr)
+    commands = getattr(mc, "commands", None) if mc is not None else None
+    if choice in ("m", "metrics") and commands is not None:
+        for method_name in ("get_stats_core", "get_stats_radio", "get_stats_packets"):
+            fn = getattr(commands, method_name, None)
+            if callable(fn):
+                res = fn()
+                if asyncio.iscoroutine(res):
+                    await res
+        result["action_taken"] = "requested_stats"
+        log_op(
+            logger,
+            "CONFIG_WINDOW",
+            "Triggered immediate stats poll from startup prompt",
+            "INFO",
+            started_at=t0,
+            choice=choice,
         )
-        if radio_changed:
-            res_radio = await commands.set_radio(
-                float(new_freq),
-                float(new_bw),
-                int(new_sf),
-                int(new_cr),
-            )
-            log_op(
-                logger,
-                "NODE_CFG",
-                f"set_radio({new_freq}, {new_bw}, {new_sf}, {new_cr}) -> {res_radio}",
-                "INFO",
-            )
-            await storage.write_diag(
-                "INFO",
-                "NODE_CFG",
-                f"Применены параметры радио: freq={new_freq}, bw={new_bw}, sf={new_sf}, cr={new_cr}",
-            )
-        else:
-            log_op(logger, "NODE_CFG", "Радиопараметры не изменены", "DEBUG")
+    elif choice in ("i", "info") and commands is not None:
+        fn = getattr(commands, "send_device_query", None)
+        if callable(fn):
+            res = fn()
+            if asyncio.iscoroutine(res):
+                await res
+        result["action_taken"] = "requested_device_info"
+        log_op(
+            logger,
+            "CONFIG_WINDOW",
+            "Triggered device info query from startup prompt",
+            "INFO",
+            started_at=t0,
+            choice=choice,
+        )
+    else:
+        result["action_taken"] = "continue"
+        log_op(
+            logger,
+            "CONFIG_WINDOW",
+            "User confirmed startup prompt; continuing",
+            "INFO",
+            started_at=t0,
+            choice=choice or "<enter>",
+        )
 
-        if do_reboot:
-            rebooted = await _try_reboot_node(mc, storage, logger)
-            await _close_stale_session(mc, logger)
-            if rebooted and post_reboot_wait_sec > 0:
-                log_op(
-                    logger,
-                    "NODE_CFG",
-                    f"Ожидаю {post_reboot_wait_sec:.1f} сек перезапуска USB-CDC узла на {port}...",
-                    "INFO",
-                )
-                await asyncio.sleep(post_reboot_wait_sec)
-
-        print("Настройка завершена. Возврат в штатный режим работы...\n")
-        log_op(logger, "NODE_CFG", "Настройка завершена, возврат в штатный режим", "INFO")
-
-    except Exception as exc:
-        err_msg = f"Ошибка при применении настроек узла: {type(exc).__name__}: {exc}"
-        print(err_msg)
-        log_op(logger, "NODE_CFG", err_msg, "ERROR")
-        await storage.write_diag("ERROR", "NODE_CFG", err_msg)
-
-    return rebooted
+    return result

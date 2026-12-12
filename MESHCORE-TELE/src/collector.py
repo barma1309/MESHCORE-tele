@@ -1,555 +1,639 @@
-"""Сбор событий MeshCore через последовательный порт и запись в хранилище."""
+"""Async MeshCore telemetry collector with wildcard subscription, auto-fetch, and port rescan."""
+
+from __future__ import annotations
 
 import asyncio
-import inspect
-import logging
-import signal
+import contextlib
+import json
 import time
-from meshcore import EventType, MeshCore
+from typing import Any, Callable
 
+from config import Settings
 from logger import log_op
-from metrics_poller import DEFAULT_POLL_INTERVAL_SEC, poll_metrics_loop
-from node_config_window import maybe_configure_node_window
-from serial_diag import print_and_log_device_summary
+from node_config_window import run_config_window
 from storage import TelemetryStorage
+from user_input_guard import sanitize_user_fields_in_payload
 
-__version__ = "0.6.7"
-__module_name__ = "collector"
+__version__ = "0.9.4"
 
-MAX_ATTEMPTS = 2
-RETRY_DELAY_SEC = 3.0
-STARTUP_ADVERT_DELAY_SEC = 60.0
-BETWEEN_ADVERTS_DELAY_SEC = 10.0
-RECONNECT_BACKOFF_SEC = 3.0
-TARGET_TX_POWER_DBM = 15
+try:
+    from meshcore import MeshCore
+except ImportError:  # pragma: no cover
+    MeshCore = None  # type: ignore[assignment]
+
+# Omit bulky raw hex/byte fields from verbose console event lines to keep logs readable
+_NOISY_BINARY_KEYS = frozenset({"pkt_payload", "raw_hex", "crypted"})
 
 
-async def _apply_tx_power_if_needed(
-    mc: MeshCore,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
-    target_dbm: int = TARGET_TX_POWER_DBM,
-) -> None:
-    """Устанавливает мощность TX в target_dbm (по умолчанию 15 dBm), если отличается от текущей."""
-    info = dict(getattr(mc, "self_info", None) or {})
-    cur_tx = info.get("tx_power")
-    if cur_tx is not None and int(cur_tx) == int(target_dbm):
-        log_op(
-            logger,
-            "TX_POWER",
-            f"Мощность TX уже равна {target_dbm} dBm",
-            "DEBUG",
-        )
+def _resolve_event_name(event: Any) -> str:
+    """Extract a readable event name from a MeshCore event object or dict."""
+    ev_type = getattr(event, "type", None)
+    if ev_type is not None:
+        name = getattr(ev_type, "name", None)
+        if name:
+            return str(name)
+        return str(ev_type)
+    if isinstance(event, dict) and event.get("type"):
+        return str(event["type"])
+    return "UNKNOWN_EVENT"
+
+
+def _format_event_full(event: Any) -> str:
+    """Sanitize user text fields and format an event payload for logging."""
+    payload = getattr(event, "payload", event)
+    safe_payload = sanitize_user_fields_in_payload(payload)
+    if isinstance(safe_payload, dict):
+        cleaned = {k: v for k, v in safe_payload.items() if k not in _NOISY_BINARY_KEYS}
+    else:
+        cleaned = safe_payload
+    try:
+        return json.dumps(cleaned, ensure_ascii=False, default=str)
+    except Exception:
+        return repr(cleaned)
+
+
+def _unsubscribe_safe(mc: Any, subscription: Any, logger: Any) -> None:
+    """Unsubscribe an event listener safely across MeshCore client versions."""
+    if mc is None or subscription is None:
         return
-
-    commands = getattr(mc, "commands", None)
-    if commands is None:
-        log_op(logger, "TX_POWER", "Объект mc.commands недоступен; TX power не изменён", "WARN")
-        return
-
-    setter = None
-    setter_name = ""
-    for candidate in ("set_tx_power", "set_tx_pwr", "set_txpower"):
-        if hasattr(commands, candidate) and callable(getattr(commands, candidate)):
-            setter = getattr(commands, candidate)
-            setter_name = candidate
+    for method_name in ("unsubscribe", "remove_listener", "off"):
+        fn = getattr(mc, method_name, None)
+        if callable(fn):
+            try:
+                fn(subscription)
+                log_op(
+                    logger,
+                    "SUBSCRIBE",
+                    f"Removed subscription via {method_name}",
+                    "DEBUG",
+                    method=method_name,
+                )
+            except Exception as exc:
+                log_op(
+                    logger,
+                    "SUBSCRIBE",
+                    f"Failed to unsubscribe via {method_name}: {exc}",
+                    "WARN",
+                    method=method_name,
+                    error=str(exc),
+                )
             break
 
-    if setter is None:
-        warn_msg = (
-            f"В mc.commands не найден метод установки TX power (текущее={cur_tx} dBm); "
-            f"целевое значение {target_dbm} dBm нужно задать вручную"
-        )
-        log_op(logger, "TX_POWER", warn_msg, "WARN")
-        await storage.write_diag("WARN", "TX_POWER", warn_msg)
+
+async def _disconnect_safe(mc: Any, logger: Any) -> None:
+    """Stop auto message fetching if running and close the MeshCore serial session."""
+    if mc is None:
         return
+    t0 = time.perf_counter()
+    stop_fetch = getattr(mc, "stop_auto_message_fetching", None)
+    if callable(stop_fetch):
+        with contextlib.suppress(Exception):
+            res = stop_fetch()
+            if asyncio.iscoroutine(res):
+                await res
 
-    try:
-        res = setter(int(target_dbm))
-        if asyncio.iscoroutine(res):
-            res = await res
-        msg = f"{setter_name}({target_dbm}) -> {res} (было {cur_tx} dBm)"
-        log_op(logger, "TX_POWER", msg, "INFO")
-        await storage.write_diag("INFO", "TX_POWER", msg)
-    except Exception as exc:
-        err_msg = f"Ошибка при установке TX power={target_dbm} dBm через {setter_name}: {type(exc).__name__}: {exc}"
-        log_op(logger, "TX_POWER", err_msg, "WARN")
-        await storage.write_diag("WARN", "TX_POWER", err_msg)
+    for method_name in ("disconnect", "close"):
+        fn = getattr(mc, method_name, None)
+        if callable(fn):
+            try:
+                res = fn()
+                if asyncio.iscoroutine(res):
+                    await res
+                log_op(
+                    logger,
+                    "SESSION",
+                    f"Closed session via {method_name}",
+                    "INFO",
+                    started_at=t0,
+                    method=method_name,
+                )
+            except Exception as exc:
+                log_op(
+                    logger,
+                    "SESSION",
+                    f"Error closing session via {method_name}: {exc}",
+                    "WARN",
+                    started_at=t0,
+                    method=method_name,
+                    error=str(exc),
+                )
+            break
 
 
-async def _try_create_meshcore(
-    port: str,
-    baudrate: int,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
-) -> MeshCore | None:
-    """Пробует создать экземпляр MeshCore (до 2 попыток с паузой 3 сек)."""
-    try:
-        sig_str = str(inspect.signature(MeshCore.create_serial))
-    except Exception:
-        sig_str = "<unknown>"
-
-    for attempt in range(1, MAX_ATTEMPTS + 1):
-        t_mc = time.monotonic()
+async def _enable_auto_message_fetching(mc: Any, logger: Any) -> None:
+    """Enable automatic background message draining from a Companion node."""
+    fn = getattr(mc, "start_auto_message_fetching", None)
+    if not callable(fn):
         log_op(
             logger,
-            "MESHCORE:CREATE",
-            f"Попытка [{attempt}/{MAX_ATTEMPTS}] MeshCore.create_serial({port!r}, {baudrate}) | sig={sig_str}",
+            "FETCH",
+            "start_auto_message_fetching is not available on this MeshCore client",
+            "WARN",
+        )
+        return
+    try:
+        res = fn()
+        if asyncio.iscoroutine(res):
+            await res
+        log_op(
+            logger,
+            "FETCH",
+            "Enabled automatic incoming message fetching",
             "INFO",
         )
+    except Exception as exc:
+        log_op(
+            logger,
+            "FETCH",
+            f"Failed to start auto message fetching: {exc}",
+            "WARN",
+            error=str(exc),
+        )
+
+
+def _attach_wildcard_subscription(
+    mc: Any,
+    storage: TelemetryStorage,
+    logger: Any,
+    disconnect_event: asyncio.Event,
+) -> Any:
+    """Subscribe once to all MeshCore events via `mc.subscribe(None, handler)`."""
+
+    async def _on_any_event(event: Any) -> None:
+        event_name = _resolve_event_name(event)
+        full_payload = _format_event_full(event)
+
+        if event_name == "DISCONNECTED":
+            log_op(
+                logger,
+                "EVENT",
+                f"Received DISCONNECTED event: {full_payload}",
+                "WARN",
+                event_name=event_name,
+            )
+            disconnect_event.set()
+        else:
+            log_op(
+                logger,
+                "EVENT",
+                f"Event {event_name} -> {full_payload}",
+                "INFO",
+                event_name=event_name,
+            )
+
         try:
-            mc = await MeshCore.create_serial(port, baudrate, debug=True)
-            dt_mc = (time.monotonic() - t_mc) * 1000
+            await storage.record_event(event_name=event_name, event=event)
+        except Exception as exc:
+            log_op(
+                logger,
+                "STORAGE",
+                f"Failed to store event {event_name}: {exc}",
+                "ERROR",
+                event_name=event_name,
+                error=str(exc),
+            )
+
+    sub = mc.subscribe(None, _on_any_event)
+    log_op(
+        logger,
+        "SUBSCRIBE",
+        "Attached single wildcard subscription mc.subscribe(None, handler)",
+        "INFO",
+    )
+    return sub
+
+
+async def _default_create_meshcore(port: str, baudrate: int, logger: Any) -> Any | None:
+    """Open a serial connection to a MeshCore node using `MeshCore.create_serial`."""
+    t0 = time.perf_counter()
+    if MeshCore is None:
+        log_op(
+            logger,
+            "CONNECT",
+            "meshcore package is not installed in this environment",
+            "ERROR",
+            started_at=t0,
+            port=port,
+            baudrate=baudrate,
+        )
+        raise RuntimeError("meshcore package is not installed")
+    create_serial = getattr(MeshCore, "create_serial", None)
+    if not callable(create_serial):
+        log_op(
+            logger,
+            "CONNECT",
+            "MeshCore.create_serial is unavailable",
+            "ERROR",
+            started_at=t0,
+            port=port,
+            baudrate=baudrate,
+        )
+        raise RuntimeError("MeshCore.create_serial is unavailable")
+
+    log_op(
+        logger,
+        "CONNECT",
+        f"Connecting to {port} @ {baudrate}...",
+        "INFO",
+        port=port,
+        baudrate=baudrate,
+    )
+    try:
+        mc = await create_serial(port, baudrate=baudrate)
+        if mc is not None:
+            log_op(
+                logger,
+                "CONNECT",
+                f"Connected to {port}",
+                "INFO",
+                started_at=t0,
+                port=port,
+                baudrate=baudrate,
+            )
+        else:
+            log_op(
+                logger,
+                "CONNECT",
+                f"create_serial returned None for {port}",
+                "WARN",
+                started_at=t0,
+                port=port,
+                baudrate=baudrate,
+            )
+        return mc
+    except Exception as exc:
+        log_op(
+            logger,
+            "CONNECT",
+            f"Connection to {port} failed: {exc}",
+            "WARN",
+            started_at=t0,
+            port=port,
+            baudrate=baudrate,
+            error=str(exc),
+        )
+        return None
+
+
+async def _default_select_port(preferred_port: str | None, logger: Any) -> str | None:
+    """Scan available serial ports and pick `preferred_port` if present or the first port."""
+    t0 = time.perf_counter()
+    try:
+        from serial.tools import list_ports  # type: ignore[import-not-found]
+    except ImportError:
+        log_op(
+            logger,
+            "PORT_SCAN",
+            "pyserial is unavailable; keeping preferred port",
+            "WARN",
+            started_at=t0,
+            preferred_port=preferred_port,
+        )
+        return preferred_port
+
+    ports_info = list(list_ports.comports())
+    ports = [p.device for p in ports_info if getattr(p, "device", None)]
+    details = [f"{p.device} ({p.description})" for p in ports_info if getattr(p, "device", None)]
+    log_op(
+        logger,
+        "PORT_SCAN",
+        f"Discovered serial ports: {details}",
+        "INFO",
+        started_at=t0,
+        preferred_port=preferred_port,
+        found_ports=ports,
+    )
+    if not ports:
+        return None
+    if preferred_port and preferred_port in ports:
+        return preferred_port
+    return ports[0]
+
+
+async def _connect_with_retry_and_rescan(
+    initial_port: str,
+    baudrate: int,
+    retry_delay_sec: float,
+    stop_event: asyncio.Event,
+    logger: Any,
+    select_port_fn: Callable[..., Any],
+    create_mc_fn: Callable[..., Any],
+) -> tuple[Any | None, str]:
+    """
+    Retry serial connection until a session is established or `stop_event` is set.
+    If the active port fails, rescan available ports and switch if a different port appears.
+    """
+    current_port = initial_port
+    attempt = 0
+
+    while not stop_event.is_set():
+        attempt += 1
+        t0 = time.perf_counter()
+        log_op(
+            logger,
+            "RECONNECT",
+            f"Connection attempt #{attempt} on {current_port}",
+            "INFO",
+            attempt=attempt,
+            port=current_port,
+        )
+
+        mc = await create_mc_fn(current_port, baudrate, logger)
+        if mc is not None:
+            log_op(
+                logger,
+                "RECONNECT",
+                f"Connected on attempt #{attempt} via {current_port}",
+                "INFO",
+                started_at=t0,
+                attempt=attempt,
+                port=current_port,
+            )
+            return mc, current_port
+
+        scanned_port = await select_port_fn(preferred_port=current_port, logger=logger)
+        if scanned_port and scanned_port != current_port:
+            log_op(
+                logger,
+                "RECONNECT",
+                f"Port changed: {current_port} -> {scanned_port}; retrying immediately",
+                "INFO",
+                attempt=attempt,
+                old_port=current_port,
+                new_port=scanned_port,
+            )
+            current_port = scanned_port
+            mc = await create_mc_fn(current_port, baudrate, logger)
             if mc is not None:
                 log_op(
                     logger,
-                    "MESHCORE:CREATE",
-                    f"Попытка [{attempt}/{MAX_ATTEMPTS}] успешна: {type(mc).__name__}",
+                    "RECONNECT",
+                    f"Connected after port switch to {current_port}",
                     "INFO",
-                    dt_mc,
+                    started_at=t0,
+                    attempt=attempt,
+                    port=current_port,
                 )
-                await storage.write_diag(
-                    "INFO",
-                    "MESHCORE:CREATE",
-                    f"Подключено к {port} (попытка {attempt}/{MAX_ATTEMPTS})",
-                )
-                return mc
+                return mc, current_port
+        elif scanned_port:
+            current_port = scanned_port
 
-            err_msg = (
-                f"Попытка [{attempt}/{MAX_ATTEMPTS}] MeshCore.create_serial({port!r}, {baudrate}) вернул None"
-            )
-            log_op(logger, "MESHCORE:CREATE", err_msg, "ERROR", dt_mc)
-            await storage.write_diag("ERROR", "MESHCORE:CREATE", err_msg)
-
-        except Exception as exc:
-            dt_mc = (time.monotonic() - t_mc) * 1000
-            err_msg = (
-                f"Попытка [{attempt}/{MAX_ATTEMPTS}] исключение в MeshCore.create_serial: "
-                f"{type(exc).__name__}: {exc}"
-            )
-            log_op(logger, "MESHCORE:CREATE", err_msg, "ERROR", dt_mc)
-            await storage.write_diag("ERROR", "MESHCORE:CREATE", err_msg)
-
-        if attempt < MAX_ATTEMPTS:
-            log_op(
-                logger,
-                "MESHCORE:RETRY",
-                f"Повторная попытка создания MeshCore через {RETRY_DELAY_SEC:.0f} сек...",
-                "WARN",
-            )
-            await storage.write_diag(
-                "WARN",
-                "MESHCORE:RETRY",
-                f"Повтор создания MeshCore через {RETRY_DELAY_SEC:.0f} сек (попытка {attempt + 1}/{MAX_ATTEMPTS})",
-            )
-            await asyncio.sleep(RETRY_DELAY_SEC)
-
-    return None
-
-
-async def _log_summary_safe(
-    mc: MeshCore,
-    port: str,
-    baudrate: int,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
-) -> None:
-    """Безопасно выводит сводку устройства и пишет её кратко в диагностику SQLite."""
-    try:
-        summary = await print_and_log_device_summary(
-            mc=mc,
-            port=port,
-            baudrate=baudrate,
-            logger=logger,
+        log_op(
+            logger,
+            "RECONNECT",
+            f"Attempt #{attempt} failed; next retry in {retry_delay_sec}s",
+            "WARN",
+            started_at=t0,
+            attempt=attempt,
+            port=current_port,
+            retry_delay_sec=retry_delay_sec,
         )
-        await storage.write_diag(
-            "INFO",
-            "DEVICE_INFO",
-            f"name={summary.get('name')} mode={summary.get('mode')} "
-            f"fw={summary.get('firmware_version')} radio={summary.get('radio')}",
-        )
-    except Exception as exc:
-        err_msg = f"Ошибка при формировании сводки устройства: {type(exc).__name__}: {exc}"
-        log_op(logger, "DEVICE_INFO", err_msg, "WARN")
-        await storage.write_diag("WARN", "DEVICE_INFO", err_msg)
 
-
-def _make_event_handler(
-    ev_name: str,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
-    disconnect_event: asyncio.Event | None = None,
-):
-    """Создаёт корутину-обработчик для конкретного типа события MeshCore."""
-
-    async def _handler(event) -> None:
         try:
-            await storage.write_event(ev_name, event)
-        except Exception as handler_exc:
-            log_op(
-                logger,
-                "MESHCORE:EVENT_ERR",
-                f"Ошибка записи события {ev_name}: {type(handler_exc).__name__}: {handler_exc}",
-                "ERROR",
-            )
-        if ev_name == "DISCONNECTED" and disconnect_event is not None:
-            log_op(
-                logger,
-                "MESHCORE:DISCONNECTED",
-                "Зафиксирован разрыв соединения DISCONNECTED — инициирую переподключение",
-                "WARN",
-            )
-            disconnect_event.set()
+            await asyncio.wait_for(stop_event.wait(), timeout=retry_delay_sec)
+            break
+        except asyncio.TimeoutError:
+            continue
 
-    return _handler
+    return None, current_port
 
 
-async def _cleanup_session(
-    mc: MeshCore | None,
-    subscriptions: list,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
+async def _metrics_loop(
+    mc_getter: Callable[[], Any],
+    reconnecting_event: asyncio.Event,
+    stop_event: asyncio.Event,
+    interval_sec: float,
+    logger: Any,
 ) -> None:
-    """Аккуратно останавливает fetching, снимает подписки и закрывает соединение mc."""
-    if mc is None:
-        return
-
-    log_op(logger, "SHUTDOWN", "Останавливаю auto_message_fetching...", "DEBUG")
-    try:
-        await mc.stop_auto_message_fetching()
-    except Exception as exc:
-        err_msg = f"Ошибка при остановке fetching: {type(exc).__name__}: {exc}"
-        log_op(logger, "SHUTDOWN", err_msg, "DEBUG")
-
-    log_op(logger, "SHUTDOWN", f"Снимаю подписки ({len(subscriptions)} шт.)...", "DEBUG")
-    for sub in subscriptions:
+    """Periodically query device info and radio/core/packet stats while a session is active."""
+    log_op(
+        logger,
+        "METRICS",
+        f"Started background metrics polling loop (interval {interval_sec}s)",
+        "INFO",
+        interval_sec=interval_sec,
+    )
+    while not stop_event.is_set():
         try:
-            sub.unsubscribe()
-        except Exception:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval_sec)
+            break
+        except asyncio.TimeoutError:
             pass
 
-    log_op(logger, "SHUTDOWN", "Закрываю соединение MeshCore...", "DEBUG")
-    try:
-        await mc.disconnect()
-    except Exception as exc:
-        err_msg = f"Ошибка при disconnect(): {type(exc).__name__}: {exc}"
-        log_op(logger, "SHUTDOWN", err_msg, "DEBUG")
-
-
-async def _try_subscribe_and_start(
-    mc: MeshCore,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
-    disconnect_event: asyncio.Event | None = None,
-) -> list:
-    """Оформляет подписки и запускает start_auto_message_fetching (до 2 попыток с паузой 3 сек)."""
-    for attempt in range(1, MAX_ATTEMPTS + 1):
-        subscriptions = []
-        t_step = time.monotonic()
-        log_op(
-            logger,
-            "MESHCORE:START",
-            f"Попытка [{attempt}/{MAX_ATTEMPTS}] подписки и запуск автополучения сообщений",
-            "INFO",
-        )
-        try:
-            for ev_type in EventType:
-                handler = _make_event_handler(ev_type.name, storage, logger, disconnect_event)
-                sub = mc.subscribe(ev_type, handler)
-                subscriptions.append(sub)
-
+        if stop_event.is_set() or reconnecting_event.is_set():
             log_op(
                 logger,
-                "MESHCORE:SUB",
-                f"Подписок оформлено: {len(subscriptions)}",
+                "METRICS",
+                "Skipping metrics poll: shutdown or reconnect in progress",
                 "DEBUG",
             )
+            continue
 
-            await mc.start_auto_message_fetching()
-            dt_step = (time.monotonic() - t_step) * 1000
+        mc = mc_getter()
+        if mc is None or reconnecting_event.is_set():
             log_op(
                 logger,
-                "MESHCORE:FETCH",
-                "Приём сообщений активен. Нажмите Ctrl+C для выхода.",
-                "INFO",
-                dt_step,
+                "METRICS",
+                "Skipping metrics poll: no active session",
+                "DEBUG",
             )
-            await storage.write_diag(
-                "INFO",
-                "MESHCORE:FETCH",
-                f"Сбор событий запущен (попытка {attempt}/{MAX_ATTEMPTS})",
-            )
-            return subscriptions
+            continue
 
-        except Exception as exc:
-            dt_step = (time.monotonic() - t_step) * 1000
-            err_msg = (
-                f"Попытка [{attempt}/{MAX_ATTEMPTS}] ошибка подписки/запуска fetching: "
-                f"{type(exc).__name__}: {exc}"
-            )
-            log_op(logger, "MESHCORE:START", err_msg, "ERROR", dt_step)
-            await storage.write_diag("ERROR", "MESHCORE:START", err_msg)
+        commands = getattr(mc, "commands", None)
+        if commands is None:
+            log_op(logger, "METRICS", "MeshCore session has no `commands` attribute", "WARN")
+            continue
 
-            for sub in subscriptions:
+        t0 = time.perf_counter()
+        called_any = False
+        for method_name in (
+            "send_device_query",
+            "get_stats_core",
+            "get_stats_radio",
+            "get_stats_packets",
+        ):
+            if stop_event.is_set() or reconnecting_event.is_set():
+                break
+            fn = getattr(commands, method_name, None)
+            if callable(fn):
+                called_any = True
+                m_t0 = time.perf_counter()
                 try:
-                    sub.unsubscribe()
-                except Exception:
-                    pass
+                    res = fn()
+                    if asyncio.iscoroutine(res):
+                        res = await res
+                    res_preview = _format_event_full(res) if res is not None else "None"
+                    log_op(
+                        logger,
+                        "METRICS",
+                        f"Command {method_name} -> {res_preview}",
+                        "INFO",
+                        started_at=m_t0,
+                        method=method_name,
+                    )
+                except Exception as exc:
+                    log_op(
+                        logger,
+                        "METRICS",
+                        f"Command {method_name} failed: {exc}",
+                        "WARN",
+                        started_at=m_t0,
+                        method=method_name,
+                        error=str(exc),
+                    )
 
-        if attempt < MAX_ATTEMPTS:
-            log_op(
-                logger,
-                "MESHCORE:RETRY",
-                f"Повторная попытка подписки/запуска через {RETRY_DELAY_SEC:.0f} сек...",
-                "WARN",
-            )
-            await storage.write_diag(
-                "WARN",
-                "MESHCORE:RETRY",
-                f"Повтор подписки/запуска через {RETRY_DELAY_SEC:.0f} сек (попытка {attempt + 1}/{MAX_ATTEMPTS})",
-            )
-            await asyncio.sleep(RETRY_DELAY_SEC)
+        if called_any:
+            log_op(logger, "METRICS", "Completed metrics polling cycle", "INFO", started_at=t0)
 
-    return []
-
-
-async def _send_startup_adverts(
-    mc_getter,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
-    initial_delay_sec: float = STARTUP_ADVERT_DELAY_SEC,
-    between_adverts_sec: float = BETWEEN_ADVERTS_DELAY_SEC,
-) -> None:
-    """Через initial_delay_sec после запуска отправляет zero-hop advert, затем flood advert."""
-    try:
-        log_op(
-            logger,
-            "ADVERT",
-            f"Запланирована отправка zero-hop advert через {initial_delay_sec:.0f} сек и flood advert ещё через {between_adverts_sec:.0f} сек",
-            "DEBUG",
-        )
-        await asyncio.sleep(initial_delay_sec)
-
-        mc = mc_getter()
-        commands = getattr(mc, "commands", None) if mc is not None else None
-        if commands is None or not hasattr(commands, "send_advert"):
-            warn_msg = "Команда send_advert недоступна в mc.commands; стартовые advert пропущены"
-            log_op(logger, "ADVERT", warn_msg, "WARN")
-            await storage.write_diag("WARN", "ADVERT", warn_msg)
-            return
-
-        try:
-            res_zh = await commands.send_advert(flood=False)
-            log_op(logger, "ADVERT", f"Zero-hop advert отправлен -> {res_zh}", "INFO")
-            await storage.write_diag("INFO", "ADVERT", f"Zero-hop advert отправлен: {res_zh}")
-        except Exception as exc:
-            err_msg = f"Ошибка при отправке zero-hop advert: {type(exc).__name__}: {exc}"
-            log_op(logger, "ADVERT", err_msg, "WARN")
-            await storage.write_diag("WARN", "ADVERT", err_msg)
-
-        if between_adverts_sec > 0:
-            await asyncio.sleep(between_adverts_sec)
-
-        mc = mc_getter()
-        commands = getattr(mc, "commands", None) if mc is not None else None
-        if commands is None or not hasattr(commands, "send_advert"):
-            return
-
-        try:
-            res_fl = await commands.send_advert(flood=True)
-            log_op(logger, "ADVERT", f"Flood advert отправлен -> {res_fl}", "INFO")
-            await storage.write_diag("INFO", "ADVERT", f"Flood advert отправлен: {res_fl}")
-        except Exception as exc:
-            err_msg = f"Ошибка при отправке flood advert: {type(exc).__name__}: {exc}"
-            log_op(logger, "ADVERT", err_msg, "WARN")
-            await storage.write_diag("WARN", "ADVERT", err_msg)
-
-    except asyncio.CancelledError:
-        log_op(logger, "ADVERT", "Отложенная отправка advert отменена при завершении", "DEBUG")
-        raise
+    log_op(logger, "METRICS", "Stopped background metrics polling loop", "INFO")
 
 
 async def run_collector(
-    port: str,
-    baudrate: int,
-    storage: TelemetryStorage,
-    logger: logging.Logger,
+    settings: Settings | None = None,
+    no_config_window: bool = False,
+    storage: TelemetryStorage | None = None,
+    logger: Any = None,
+    select_port_fn: Callable[..., Any] | None = None,
+    create_mc_fn: Callable[..., Any] | None = None,
 ) -> None:
-    """Подключается к MeshCore, задаёт TX power, даёт окно настройки, запускает сбор, advert и метрики."""
+    """Run the main event collection, polling, and automatic reconnection loop."""
+    t_start = time.perf_counter()
+    cfg = settings or Settings.from_env()
+    select_port = select_port_fn or _default_select_port
+    create_mc = create_mc_fn or _default_create_meshcore
+
+    log_op(
+        logger,
+        "COLLECTOR",
+        f"Starting collector: port={cfg.port}, baudrate={cfg.baudrate}, db={cfg.db_path}",
+        "INFO",
+        port=cfg.port,
+        baudrate=cfg.baudrate,
+        db_path=cfg.db_path,
+        metrics_interval_sec=cfg.metrics_interval_sec,
+    )
+
+    own_storage = storage is None
+    active_storage = storage or TelemetryStorage(cfg.db_path)
+    await active_storage.initialize()
+    log_op(
+        logger,
+        "STORAGE",
+        f"Storage initialized: {active_storage.db_path}",
+        "INFO",
+        db_path=str(active_storage.db_path),
+    )
+
+    active_port = cfg.port
+    mc: Any | None = None
+    subscription: Any | None = None
+    first_session = True
+
     stop_event = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(sig, stop_event.set)
-            log_op(logger, "SIGNALS", f"Назначен обработчик {sig.name}", "TRACE")
-        except NotImplementedError:
-            log_op(logger, "SIGNALS", f"Сигнал {sig.name} не поддерживается здесь", "TRACE")
-        except Exception as exc:
-            log_op(
-                logger,
-                "SIGNALS",
-                f"Не удалось назначить обработчик {sig.name}: {type(exc).__name__}: {exc}",
-                "WARN",
-            )
-
-    mc = await _try_create_meshcore(port, baudrate, storage, logger)
-    if mc is None:
-        msg = "Не удалось создать экземпляр MeshCore после всех попыток. Завершаю collector без падения."
-        log_op(logger, "MESHCORE:CREATE", msg, "ERROR")
-        await storage.write_diag("ERROR", "MESHCORE:CREATE", msg)
-        return
-
-    await _apply_tx_power_if_needed(mc, storage, logger, TARGET_TX_POWER_DBM)
-    await _log_summary_safe(mc, port, baudrate, storage, logger)
-
-    rebooted = False
-    try:
-        rebooted = await maybe_configure_node_window(
-            mc=mc,
-            port=port,
-            baudrate=baudrate,
-            storage=storage,
-            logger=logger,
-            window_sec=30.0,
-        )
-    except Exception as exc:
-        err_msg = f"Ошибка в окне настройки устройства: {type(exc).__name__}: {exc}"
-        log_op(logger, "NODE_CFG", err_msg, "WARN")
-        await storage.write_diag("WARN", "NODE_CFG", err_msg)
-
-    if rebooted:
-        log_op(
-            logger,
-            "MESHCORE:RECONNECT",
-            f"Переподключаю MeshCore после перезагрузки на {port}...",
-            "INFO",
-        )
-        mc = await _try_create_meshcore(port, baudrate, storage, logger)
-        if mc is None:
-            msg = "Не удалось переподключиться к MeshCore после перезагрузки узла."
-            log_op(logger, "MESHCORE:RECONNECT", msg, "ERROR")
-            await storage.write_diag("ERROR", "MESHCORE:RECONNECT", msg)
-            return
-        await _apply_tx_power_if_needed(mc, storage, logger, TARGET_TX_POWER_DBM)
-        await _log_summary_safe(mc, port, baudrate, storage, logger)
-
-    subscriptions: list = []
     disconnect_event = asyncio.Event()
-    advert_task: asyncio.Task | None = None
-    metrics_task: asyncio.Task | None = None
+    reconnecting_event = asyncio.Event()
+
+    def _get_mc() -> Any:
+        if reconnecting_event.is_set():
+            return None
+        return mc
+
+    metrics_task = asyncio.create_task(
+        _metrics_loop(
+            mc_getter=_get_mc,
+            reconnecting_event=reconnecting_event,
+            stop_event=stop_event,
+            interval_sec=cfg.metrics_interval_sec,
+            logger=logger,
+        )
+    )
 
     try:
-        subscriptions = await _try_subscribe_and_start(mc, storage, logger, disconnect_event)
-        if not subscriptions:
-            msg = "Не удалось оформить подписки или запустить приём сообщений после всех попыток."
-            log_op(logger, "MESHCORE:START", msg, "ERROR")
-            await storage.write_diag("ERROR", "MESHCORE:START", msg)
-            return
-
-        advert_task = asyncio.create_task(
-            _send_startup_adverts(
-                mc_getter=lambda: mc,
-                storage=storage,
-                logger=logger,
-                initial_delay_sec=STARTUP_ADVERT_DELAY_SEC,
-                between_adverts_sec=BETWEEN_ADVERTS_DELAY_SEC,
-            )
-        )
-        metrics_task = asyncio.create_task(
-            poll_metrics_loop(
-                mc_getter=lambda: mc,
-                storage=storage,
-                logger=logger,
-                interval_sec=DEFAULT_POLL_INTERVAL_SEC,
-            )
-        )
-
         while not stop_event.is_set():
-            stop_wait = asyncio.create_task(stop_event.wait())
-            disc_wait = asyncio.create_task(disconnect_event.wait())
-            done, pending = await asyncio.wait(
-                {stop_wait, disc_wait},
-                return_when=asyncio.FIRST_COMPLETED,
-            )
-            for task in pending:
-                task.cancel()
-                try:
-                    await task
-                except asyncio.CancelledError:
-                    pass
+            reconnecting_event.set()
+            disconnect_event.clear()
 
-            if stop_event.is_set():
-                log_op(logger, "LOOP", "Получен сигнал завершения", "INFO")
+            mc, active_port = await _connect_with_retry_and_rescan(
+                initial_port=active_port,
+                baudrate=cfg.baudrate,
+                retry_delay_sec=cfg.reconnect_delay_sec,
+                stop_event=stop_event,
+                logger=logger,
+                select_port_fn=select_port,
+                create_mc_fn=create_mc,
+            )
+
+            if mc is None or stop_event.is_set():
                 break
 
-            if disconnect_event.is_set():
-                disconnect_event.clear()
-                log_op(
-                    logger,
-                    "MESHCORE:RECONNECT",
-                    f"Восстанавливаю соединение с {port} через {RECONNECT_BACKOFF_SEC:.1f} сек...",
-                    "WARN",
+            subscription = _attach_wildcard_subscription(
+                mc=mc,
+                storage=active_storage,
+                logger=logger,
+                disconnect_event=disconnect_event,
+            )
+            await _enable_auto_message_fetching(mc=mc, logger=logger)
+            reconnecting_event.clear()
+
+            if first_session:
+                first_session = False
+                await run_config_window(
+                    mc=mc,
+                    logger=logger,
+                    timeout_sec=cfg.config_window_timeout_sec,
+                    no_config_window_flag=no_config_window,
+                    enabled_from_settings=cfg.config_window_enabled,
                 )
-                await storage.write_diag(
-                    "WARN",
-                    "MESHCORE:RECONNECT",
-                    f"Потеря связи с {port}, переподключение через {RECONNECT_BACKOFF_SEC:.1f} сек",
+
+            log_op(
+                logger,
+                "SESSION",
+                f"Session active on {active_port}; waiting for events or disconnect",
+                "INFO",
+                port=active_port,
+            )
+            disc_waiter = asyncio.create_task(disconnect_event.wait())
+            stop_waiter = asyncio.create_task(stop_event.wait())
+            try:
+                await asyncio.wait(
+                    {disc_waiter, stop_waiter},
+                    return_when=asyncio.FIRST_COMPLETED,
                 )
-                await _cleanup_session(mc, subscriptions, storage, logger)
-                subscriptions = []
+            finally:
+                for task in (disc_waiter, stop_waiter):
+                    if not task.done():
+                        task.cancel()
+                        with contextlib.suppress(asyncio.CancelledError):
+                            await task
+
+                reconnecting_event.set()
+                _unsubscribe_safe(mc=mc, subscription=subscription, logger=logger)
+                subscription = None
+                await _disconnect_safe(mc=mc, logger=logger)
                 mc = None
 
-                await asyncio.sleep(RECONNECT_BACKOFF_SEC)
-                if stop_event.is_set():
-                    break
+            if stop_event.is_set():
+                break
 
-                mc = await _try_create_meshcore(port, baudrate, storage, logger)
-                if mc is None:
-                    log_op(
-                        logger,
-                        "MESHCORE:RECONNECT",
-                        "Повторное подключение к MeshCore не удалось; продолжу ожидание/попытки",
-                        "WARN",
-                    )
-                    continue
-
-                await _apply_tx_power_if_needed(mc, storage, logger, TARGET_TX_POWER_DBM)
-                subscriptions = await _try_subscribe_and_start(mc, storage, logger, disconnect_event)
-                if not subscriptions:
-                    log_op(
-                        logger,
-                        "MESHCORE:RECONNECT",
-                        "Не удалось перезапустить подписки после переподключения",
-                        "WARN",
-                    )
-
-    except asyncio.CancelledError:
-        log_op(logger, "LOOP", "Задача collector отменена", "WARN")
-        await storage.write_diag("WARN", "LOOP", "Задача collector отменена")
-
-    except Exception as exc:
-        err_msg = f"Необработанная ошибка в цикле collector: {type(exc).__name__}: {exc}"
-        log_op(logger, "LOOP", err_msg, "ERROR")
-        await storage.write_diag("ERROR", "LOOP", err_msg)
-
+            log_op(
+                logger,
+                "RECONNECT",
+                f"Session ended; sleeping {cfg.reconnect_delay_sec}s before reconnect",
+                "WARN",
+                port=active_port,
+                delay_sec=cfg.reconnect_delay_sec,
+            )
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(stop_event.wait(), timeout=cfg.reconnect_delay_sec)
     finally:
-        t_stop = time.monotonic()
-
-        for bg_task in (advert_task, metrics_task):
-            if bg_task is not None and not bg_task.done():
-                bg_task.cancel()
-                try:
-                    await bg_task
-                except asyncio.CancelledError:
-                    pass
-
-        await _cleanup_session(mc, subscriptions, storage, logger)
-
-        await storage.write_diag("INFO", "SHUTDOWN", "Завершение работы выполнено")
-        log_op(
-            logger,
-            "SHUTDOWN",
-            "Завершение работы выполнено",
-            "INFO",
-            (time.monotonic() - t_stop) * 1000,
-        )
+        log_op(logger, "SHUTDOWN", "Shutting down collector", "INFO", started_at=t_start)
+        stop_event.set()
+        reconnecting_event.set()
+        metrics_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await metrics_task
+        _unsubscribe_safe(mc=mc, subscription=subscription, logger=logger)
+        await _disconnect_safe(mc=mc, logger=logger)
+        if own_storage:
+            await active_storage.close()
+            log_op(logger, "STORAGE", "Storage closed", "INFO", started_at=t_start)

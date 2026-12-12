@@ -1,91 +1,125 @@
-"""Дебаг-журнал и трассировка операций с таймингами."""
+"""Structured console and file logger with stage tags and elapsed timing helpers."""
 
+from __future__ import annotations
+
+import json
 import logging
-import os
 import sys
 import time
-from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from typing import Any
 
-__version__ = "0.4.0"
-__module_name__ = "logger"
+__version__ = "0.9.4"
 
-TRACE_LEVEL = 5
-logging.addLevelName(TRACE_LEVEL, "TRACE")
+# Standard LogRecord attributes excluded when formatting custom `extra` fields
+_RESERVED_RECORD_ATTRS = frozenset({
+    "name",
+    "msg",
+    "args",
+    "levelname",
+    "levelno",
+    "pathname",
+    "filename",
+    "module",
+    "exc_info",
+    "exc_text",
+    "stack_info",
+    "lineno",
+    "funcName",
+    "created",
+    "msecs",
+    "relativeCreated",
+    "thread",
+    "threadName",
+    "processName",
+    "process",
+    "message",
+    "asctime",
+    "taskName",
+})
 
 
-def _trace(self: logging.Logger, message: str, *args, **kwargs) -> None:
-    if self.isEnabledFor(TRACE_LEVEL):
-        self._log(TRACE_LEVEL, message, args, **kwargs)
+class _DetailedFormatter(logging.Formatter):
+    """Formatter that appends custom `extra` key-value pairs and exception tracebacks."""
+
+    def __init__(self, json_extra: bool = False) -> None:
+        super().__init__(
+            fmt=(
+                "%(asctime)s.%(msecs)03d [%(levelname)s] "
+                "[%(name)s:%(funcName)s:%(lineno)d] %(message)s"
+            ),
+            datefmt="%Y-%m-%d %H:%M:%S",
+        )
+        self.json_extra = json_extra
+
+    def format(self, record: logging.LogRecord) -> str:
+        base = super().format(record)
+        extras = {
+            k: v
+            for k, v in record.__dict__.items()
+            if k not in _RESERVED_RECORD_ATTRS and not k.startswith("_")
+        }
+        if extras:
+            if self.json_extra:
+                extra_str = json.dumps(extras, ensure_ascii=False, default=str)
+            else:
+                extra_str = " ".join(f"{k}={v!r}" for k, v in extras.items())
+            base = f"{base} | {extra_str}"
+        if record.exc_info and not record.exc_text:
+            record.exc_text = self.formatException(record.exc_info)
+        if record.exc_text:
+            base = f"{base}\n{record.exc_text}"
+        return base
 
 
-logging.Logger.trace = _trace  # type: ignore[attr-defined]
-
-
-def create_logger(log_path: str, level_name: str, name: str = "meshcore_diag") -> logging.Logger:
-    """Создаёт логгер с выводом в stdout и ротацией в файл журнала."""
+def create_logger(
+    name: str = "meshcore_tele",
+    log_file: str | Path | None = "meshcore_debug.log",
+    level: int | str = logging.DEBUG,
+    console_level: int | str = logging.DEBUG,
+    json_extra: bool = False,
+) -> logging.Logger:
+    """Configure and return a logger writing to stdout and an optional UTF-8 log file."""
     logger = logging.getLogger(name)
-    logger.setLevel(TRACE_LEVEL)
-    logger.handlers.clear()
+    logger.setLevel(level)
     logger.propagate = False
 
-    level_map = {
-        "TRACE": TRACE_LEVEL,
-        "DEBUG": logging.DEBUG,
-        "INFO": logging.INFO,
-        "WARN": logging.WARNING,
-        "WARNING": logging.WARNING,
-        "ERROR": logging.ERROR,
-    }
-    console_level = level_map.get(level_name.upper(), logging.DEBUG)
-
-    formatter = logging.Formatter(
-        fmt="%(asctime)s.%(msecs)03dZ | %(levelname)-5s | %(message)s",
-        datefmt="%Y-%m-%dT%H:%M:%S",
-    )
-    formatter.converter = time.gmtime
+    if logger.handlers:
+        logger.handlers.clear()
 
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(console_level)
-    console_handler.setFormatter(formatter)
-
-    log_dir = os.path.dirname(os.path.abspath(log_path))
-    if log_dir:
-        os.makedirs(log_dir, exist_ok=True)
-
-    file_handler = RotatingFileHandler(
-        log_path,
-        maxBytes=10 * 1024 * 1024,
-        backupCount=5,
-        encoding="utf-8",
-    )
-    file_handler.setLevel(TRACE_LEVEL)
-    file_handler.setFormatter(formatter)
-
+    console_handler.setFormatter(_DetailedFormatter(json_extra=json_extra))
     logger.addHandler(console_handler)
-    logger.addHandler(file_handler)
+
+    if log_file:
+        path = Path(log_file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        file_handler = logging.FileHandler(path, mode="a", encoding="utf-8")
+        file_handler.setLevel(level)
+        file_handler.setFormatter(_DetailedFormatter(json_extra=json_extra))
+        logger.addHandler(file_handler)
+
     return logger
 
 
 def log_op(
-    logger: logging.Logger,
+    logger: logging.Logger | None,
     stage: str,
-    msg: str,
-    level: str = "DEBUG",
-    elapsed_ms: float | None = None,
+    message: str,
+    level: str = "INFO",
+    started_at: float | None = None,
+    **extra: Any,
 ) -> None:
-    """Записывает структурированное сообщение об операции и её длительности."""
-    timing = f" ({elapsed_ms:.1f} ms)" if elapsed_ms is not None else ""
-    line = f"[{stage}]{timing} {msg}"
-    lvl = level.upper()
-    if lvl == "TRACE":
-        logger.trace(line)
-    elif lvl == "INFO":
-        logger.info(line)
-    elif lvl in ("WARN", "WARNING"):
-        logger.warning(line)
-    elif lvl == "ERROR":
-        logger.error(line)
-    else:
-        logger.debug(line)
+    """Emit a structured log record with a pipeline stage and optional elapsed duration."""
+    if logger is None:
+        return
+    payload: dict[str, Any] = {"stage": stage, **extra}
+    if started_at is not None:
+        payload["elapsed_ms"] = round((time.perf_counter() - started_at) * 1000.0, 2)
 
-        
+    lvl_name = level.upper()
+    if lvl_name == "WARN":
+        lvl_name = "WARNING"
+    lvl = getattr(logging, lvl_name, logging.INFO)
+    logger.log(lvl, message, extra=payload)
